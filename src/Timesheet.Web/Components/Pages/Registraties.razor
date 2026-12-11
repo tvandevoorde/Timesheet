@@ -1,12 +1,10 @@
 @page "/registraties"
 @page "/registraties/{Datum}"
-@using System.Globalization
 @using Timesheet.Core
 @using Timesheet.Core.Diensten
 @using Timesheet.Core.Domein
 @using Timesheet.Core.Weergave
 @inject RegistratieDienst RegistratieDienst
-@inject KlantDienst KlantDienst
 @inject JaaroverzichtDienst JaaroverzichtDienst
 @inject TimeProvider Klok
 @inject NavigationManager Navigatie
@@ -25,7 +23,7 @@
 
 <nav class="dagnavigatie" aria-label="Dagnavigatie">
     <a href="@Link(_datum.AddDays(-1))" class="knop secundair">◀ Vorige dag</a>
-    <input type="date" aria-label="Datum" value="@Iso(_datum)" @onchange="DatumGekozen" />
+    <input type="date" aria-label="Datum" value="@Tijdsweergave.IsoDatum(_datum)" @onchange="DatumGekozen" />
     <a href="@Link(_datum.AddDays(1))" class="knop secundair">Volgende dag ▶</a>
     <span class="actieve-dag">@_datum.ToString("dddd d MMMM yyyy", Tijdsweergave.Cultuur)</span>
 </nav>
@@ -87,7 +85,7 @@
             <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Registratie toevoegen" : "Registratie opslaan")</button>
             @if (_bewerkId is not null)
             {
-                <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
+                <button class="secundair" @onclick="AnnulerenAsync">Annuleren</button>
             }
         </div>
     }
@@ -153,8 +151,8 @@ else
     private bool _ongeldigeDatum;
     private bool _geladen;
 
-    private IReadOnlyList<KlantItem> _klanten = [];
-    private IReadOnlyList<ProjectItem> _projecten = [];
+    private IReadOnlyList<KlantKeuze> _klanten = [];
+    private IReadOnlyList<ProjectKeuze> _projecten = [];
     private IReadOnlyList<RegistratieItem> _registraties = [];
     private DagTotaal? _dagTotaal;
 
@@ -172,7 +170,7 @@ else
         _ongeldigeDatum = false;
         if (Datum is null)
             _datum = Klok.Vandaag();
-        else if (DateOnly.TryParseExact(Datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+        else if (Tijdsweergave.LeesIsoDatum(Datum, out var datum))
             _datum = datum;
         else
         {
@@ -181,68 +179,58 @@ else
         }
 
         _geladen = false;
-        _klanten = await KlantDienst.LijstAsync();
-        await FormulierLeegmakenAsync(behoudKlantEnProject: true);
+        await NieuweRegistratieVoorbereidenAsync(behoudKlantEnProject: true);
         await DagLadenAsync();
         _geladen = true;
     }
 
+    /// <summary>Alleen voor de weergave; de dienst valideert bij het opslaan.</summary>
     private string Duur =>
         _start is { } start && _stop is { } stop && stop > start
             ? Tijdsweergave.UurMinuten(RegistratieRegels.DuurMinuten(start, stop))
             : "–";
 
-    private static string Iso(DateOnly datum) => datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-    private static string Link(DateOnly datum) => $"registraties/{Iso(datum)}";
+    private static string Link(DateOnly datum) => $"registraties/{Tijdsweergave.IsoDatum(datum)}";
 
     private void DatumGekozen(ChangeEventArgs e)
     {
-        if (DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+        if (Tijdsweergave.LeesIsoDatum(e.Value?.ToString(), out var datum))
             Navigatie.NavigateTo(Link(datum));
     }
 
     private async Task DagLadenAsync()
     {
         _registraties = await RegistratieDienst.VanDagAsync(_datum);
-        _dagTotaal = await JaaroverzichtDienst.DagAsync(_datum);
+        _dagTotaal = await JaaroverzichtDienst.DagTotaalAsync(_datum);
     }
 
     private async Task KlantGewijzigdAsync()
     {
         _projectId = null;
-        await ProjectenLadenAsync(huidigProjectId: null);
+        await ProjectenLadenAsync();
         if (_projecten.Count == 1)
             _projectId = _projecten[0].Id;
     }
 
-    /// <summary>De actieve projecten van de gekozen klant, plus het (eventueel gearchiveerde) project van de registratie in bewerking.</summary>
-    private async Task ProjectenLadenAsync(int? huidigProjectId)
-    {
+    private async Task ProjectenLadenAsync() =>
         _projecten = _klantId is { } klantId
-            ? (await KlantDienst.ProjectenAsync(klantId, inclusiefGearchiveerd: true))
-                .Where(p => !p.Gearchiveerd || p.Id == huidigProjectId)
-                .ToList()
+            ? await RegistratieDienst.KiesbareProjectenAsync(klantId, _bewerkId)
             : [];
-    }
 
     private async Task OpslaanAsync()
     {
         var invoer = new RegistratieInvoer(_klantId, _projectId, _datum, _start, _stop, _omschrijving);
-        if (_bewerkId is { } id)
-        {
-            var resultaat = await RegistratieDienst.AanpassenAsync(id, invoer);
-            _fouten = resultaat.Fouten;
-            if (!resultaat.Geslaagd)
-                return;
-            await FormulierLeegmakenAsync(behoudKlantEnProject: false);
-        }
+        var resultaat = _bewerkId is { } id
+            ? await RegistratieDienst.AanpassenAsync(id, invoer)
+            : await RegistratieDienst.ToevoegenAsync(invoer);
+        _fouten = resultaat.Fouten;
+        if (!resultaat.Geslaagd)
+            return;
+
+        if (_bewerkId is not null)
+            await NieuweRegistratieVoorbereidenAsync(behoudKlantEnProject: false);
         else
         {
-            var resultaat = await RegistratieDienst.ToevoegenAsync(invoer);
-            _fouten = resultaat.Fouten;
-            if (!resultaat.Geslaagd)
-                return;
             // Klaar voor de volgende registratie: dezelfde klant en hetzelfde project, aansluitend op de vorige.
             _start = _stop;
             _stop = null;
@@ -256,15 +244,9 @@ else
         _verwijderId = null;
         _fouten = [];
         _bewerkId = registratie.Id;
-        if (_klanten.All(k => k.Id != registratie.KlantId))
-        {
-            // Een gearchiveerde klant blijft kiesbaar voor de registratie die al op die klant staat.
-            var klant = await KlantDienst.OphalenAsync(registratie.KlantId);
-            if (klant is not null)
-                _klanten = [.. _klanten, klant];
-        }
+        _klanten = await RegistratieDienst.KiesbareKlantenAsync(registratie.Id);
         _klantId = registratie.KlantId;
-        await ProjectenLadenAsync(huidigProjectId: registratie.ProjectId);
+        await ProjectenLadenAsync();
         _projectId = registratie.ProjectId;
         _start = registratie.Start;
         _stop = registratie.Stop;
@@ -277,13 +259,17 @@ else
         _fouten = resultaat.Fouten;
         _verwijderId = null;
         if (_bewerkId == id)
-            await FormulierLeegmakenAsync(behoudKlantEnProject: false);
+            await NieuweRegistratieVoorbereidenAsync(behoudKlantEnProject: false);
         await DagLadenAsync();
     }
 
-    private Task FormulierLeegmaken() => FormulierLeegmakenAsync(behoudKlantEnProject: false);
+    private Task AnnulerenAsync() => NieuweRegistratieVoorbereidenAsync(behoudKlantEnProject: false);
 
-    private async Task FormulierLeegmakenAsync(bool behoudKlantEnProject)
+    /// <summary>
+    /// Zet het formulier klaar voor een nieuwe registratie. Klant en project blijven staan als dat gevraagd is
+    /// en ze nog kiesbaar zijn; is er maar één keuze, dan staat die al geselecteerd.
+    /// </summary>
+    private async Task NieuweRegistratieVoorbereidenAsync(bool behoudKlantEnProject)
     {
         var bewerkte = _bewerkId is not null;
         _bewerkId = null;
@@ -292,13 +278,13 @@ else
         _start = null;
         _stop = null;
         _omschrijving = null;
-        _klanten = _klanten.Where(k => !k.Gearchiveerd).ToList();
+        _klanten = await RegistratieDienst.KiesbareKlantenAsync();
         if (!behoudKlantEnProject || bewerkte || _klanten.All(k => k.Id != _klantId))
         {
             _klantId = _klanten.Count == 1 ? _klanten[0].Id : null;
             _projectId = null;
         }
-        await ProjectenLadenAsync(huidigProjectId: null);
+        await ProjectenLadenAsync();
         if (_projecten.All(p => p.Id != _projectId))
             _projectId = _projecten.Count == 1 ? _projecten[0].Id : null;
     }

@@ -10,7 +10,15 @@ public record RegistratieInvoer(int? KlantId, int? ProjectId, DateOnly Datum, Ti
 
 public record RegistratieItem(
     int Id, int KlantId, string KlantCode, string KlantKleur, int ProjectId, string ProjectNaam,
-    DateOnly Datum, TimeOnly Start, TimeOnly Stop, string Omschrijving, int DuurMinuten);
+    DateOnly Datum, TimeOnly Start, TimeOnly Stop, string Omschrijving)
+{
+    public int DuurMinuten => RegistratieRegels.DuurMinuten(Start, Stop);
+}
+
+/// <summary>Een klant of project zoals het in de keuzelijst van het registratiescherm staat.</summary>
+public record KlantKeuze(int Id, string Code, string Naam);
+
+public record ProjectKeuze(int Id, string Naam);
 
 public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
 {
@@ -23,12 +31,47 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
             .Where(r => r.Datum == datum)
             .Select(r => new RegistratieItem(
                 r.Id, r.Project.KlantId, r.Project.Klant.Code, r.Project.Klant.Kleur, r.ProjectId, r.Project.Naam,
-                r.Datum, r.Start, r.Stop, r.Omschrijving, 0))
+                r.Datum, r.Start, r.Stop, r.Omschrijving))
             .ToListAsync();
-        return registraties
-            .OrderBy(r => r.Start)
-            .Select(r => r with { DuurMinuten = RegistratieRegels.DuurMinuten(r.Start, r.Stop) })
-            .ToList();
+        return registraties.OrderBy(r => r.Start).ToList();
+    }
+
+    /// <summary>
+    /// De actieve klanten; bij het aanpassen van een registratie ook haar (eventueel gearchiveerde) klant,
+    /// want een bestaande registratie blijft aanpasbaar.
+    /// </summary>
+    public async Task<IReadOnlyList<KlantKeuze>> KiesbareKlantenAsync(int? registratieId = null)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        var huidigeKlantId = await HuidigProjectVanAsync(db, registratieId) is { } project ? project.KlantId : (int?)null;
+        return await db.Klanten
+            .Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId)
+            .OrderBy(k => k.Code)
+            .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam))
+            .ToListAsync();
+    }
+
+    /// <summary>De actieve projecten van een klant; bij het aanpassen ook het (eventueel gearchiveerde) project van de registratie.</summary>
+    public async Task<IReadOnlyList<ProjectKeuze>> KiesbareProjectenAsync(int klantId, int? registratieId = null)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        var huidigProjectId = (await HuidigProjectVanAsync(db, registratieId))?.ProjectId;
+        return await db.Projecten
+            .Where(p => p.KlantId == klantId && ((!p.Gearchiveerd && !p.Klant.Gearchiveerd) || p.Id == huidigProjectId))
+            .OrderBy(p => p.Naam)
+            .Select(p => new ProjectKeuze(p.Id, p.Naam))
+            .ToListAsync();
+    }
+
+    private static async Task<(int ProjectId, int KlantId)?> HuidigProjectVanAsync(TimesheetDbContext db, int? registratieId)
+    {
+        if (registratieId is null)
+            return null;
+        var project = await db.Registraties
+            .Where(r => r.Id == registratieId)
+            .Select(r => new { r.ProjectId, r.Project.KlantId })
+            .SingleOrDefaultAsync();
+        return project is null ? null : (project.ProjectId, project.KlantId);
     }
 
     public async Task<Resultaat<int>> ToevoegenAsync(RegistratieInvoer invoer)
@@ -38,14 +81,8 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
-        var registratie = new Registratie
-        {
-            ProjectId = invoer.ProjectId!.Value,
-            Datum = invoer.Datum,
-            Start = invoer.Start!.Value,
-            Stop = invoer.Stop!.Value,
-            Omschrijving = invoer.Omschrijving!.Trim(),
-        };
+        var registratie = new Registratie { Omschrijving = "" };
+        Overnemen(registratie, invoer);
         db.Registraties.Add(registratie);
         await db.SaveChangesAsync();
         return Resultaat<int>.Ok(registratie.Id);
@@ -62,13 +99,19 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (fouten.Count > 0)
             return Resultaat.Mislukt(fouten);
 
+        Overnemen(registratie, invoer);
+        await db.SaveChangesAsync();
+        return Resultaat.Ok();
+    }
+
+    /// <summary>Neemt een gevalideerde invoer over in de entiteit.</summary>
+    private static void Overnemen(Registratie registratie, RegistratieInvoer invoer)
+    {
         registratie.ProjectId = invoer.ProjectId!.Value;
         registratie.Datum = invoer.Datum;
         registratie.Start = invoer.Start!.Value;
         registratie.Stop = invoer.Stop!.Value;
         registratie.Omschrijving = invoer.Omschrijving!.Trim();
-        await db.SaveChangesAsync();
-        return Resultaat.Ok();
     }
 
     public async Task<Resultaat> VerwijderenAsync(int id)

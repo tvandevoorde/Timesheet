@@ -185,7 +185,7 @@ public sealed class RegistratiesTests : IDisposable
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Empty(await _registraties.VanDagAsync(Dinsdag));
-        var dag = Assert.Single((await _overzicht.BerekenAsync(2026)).Maanden[1].Dagen[2].Klanten);
+        var dag = Assert.Single((await _overzicht.DagTotaalAsync(Dinsdag)).Dag.Klanten);
         Assert.Equal(0, dag.GepresteerdeMinuten);
     }
 
@@ -226,7 +226,7 @@ public sealed class RegistratiesTests : IDisposable
 
         await _registraties.ToevoegenAsync(Invoer((klant, project), Dinsdag, "14:00", "15:30"));
 
-        var dag = Assert.Single((await _overzicht.BerekenAsync(2026)).Maanden[1].Dagen[2].Klanten);
+        var dag = Assert.Single((await _overzicht.DagTotaalAsync(Dinsdag)).Dag.Klanten);
         Assert.Equal((klant, 90, 0), (dag.KlantId, dag.GepresteerdeMinuten, dag.TePresterenMinuten));
     }
 
@@ -244,6 +244,47 @@ public sealed class RegistratiesTests : IDisposable
     }
 
     [Fact]
+    public async Task Klant_met_registraties_verwijderen_wordt_geweigerd()
+    {
+        var acme = await KlantMetProjectAsync("Acme", "AC");
+        await _registraties.ToevoegenAsync(Invoer(acme, Dinsdag, "09:00", "10:00"));
+
+        var resultaat = await _klanten.VerwijderenAsync(acme.Klant);
+
+        Assert.False(resultaat.Geslaagd);
+        Assert.NotNull(await _klanten.OphalenAsync(acme.Klant));
+        Assert.Single(await _registraties.VanDagAsync(Dinsdag));
+    }
+
+    [Fact]
+    public async Task Kiesbaar_zijn_enkel_actieve_klanten_en_projecten()
+    {
+        var acme = await KlantMetProjectAsync("Acme", "AC");
+        var beta = await KlantMetProjectAsync("Beta", "BE");
+        var oud = (await _klanten.ProjectToevoegenAsync(acme.Klant, "Oud")).Waarde;
+        await _klanten.ProjectArchiverenAsync(oud, gearchiveerd: true);
+        await _klanten.ArchiverenAsync(beta.Klant, gearchiveerd: true);
+
+        Assert.Equal(["AC"], (await _registraties.KiesbareKlantenAsync()).Select(k => k.Code));
+        Assert.Equal(["Algemeen"], (await _registraties.KiesbareProjectenAsync(acme.Klant)).Select(p => p.Naam));
+    }
+
+    [Fact]
+    public async Task Bij_aanpassen_blijven_gearchiveerde_klant_en_project_van_de_registratie_kiesbaar()
+    {
+        var acme = await KlantMetProjectAsync("Acme", "AC");
+        var beta = await KlantMetProjectAsync("Beta", "BE");
+        var id = (await _registraties.ToevoegenAsync(Invoer(beta, Dinsdag, "09:00", "10:00"))).Waarde;
+        await _klanten.ProjectArchiverenAsync(beta.Project, gearchiveerd: true);
+        await _klanten.ArchiverenAsync(beta.Klant, gearchiveerd: true);
+
+        Assert.Equal(["AC", "BE"], (await _registraties.KiesbareKlantenAsync(id)).Select(k => k.Code));
+        Assert.Equal(["Algemeen"], (await _registraties.KiesbareProjectenAsync(beta.Klant, id)).Select(p => p.Naam));
+        Assert.Empty(await _registraties.KiesbareProjectenAsync(beta.Klant));
+        Assert.Equal(["Algemeen"], (await _registraties.KiesbareProjectenAsync(acme.Klant, id)).Select(p => p.Naam));
+    }
+
+    [Fact]
     public async Task Dagtotaal_geeft_per_klant_gepresteerd_en_te_presteren()
     {
         var acme = await KlantMetProjectAsync("Acme", "AC", 40m);
@@ -251,7 +292,7 @@ public sealed class RegistratiesTests : IDisposable
         await _registraties.ToevoegenAsync(Invoer(acme, Dinsdag, "09:00", "12:00"));
         await _registraties.ToevoegenAsync(Invoer(acme, Dinsdag, "13:00", "15:30"));
 
-        var dag = await _overzicht.DagAsync(Dinsdag);
+        var dag = await _overzicht.DagTotaalAsync(Dinsdag);
 
         Assert.Equal(Dinsdag, dag.Dag.Datum);
         Assert.Equal(

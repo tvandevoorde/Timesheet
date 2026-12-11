@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
-using Timesheet.Core.Domein;
 
 namespace Timesheet.Core.Diensten;
 
@@ -34,7 +33,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
         return new Jaaroverzicht(jaar, klanten.Count > 0, klanten.ToDictionary(k => k.Id), maanden);
     }
 
-    public async Task<DagTotaal> DagAsync(DateOnly datum)
+    public async Task<DagTotaal> DagTotaalAsync(DateOnly datum)
     {
         var (klanten, dagen) = await BerekenDagenAsync(datum, datum);
         return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id));
@@ -56,12 +55,12 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
                 .ToListAsync())
             .ToLookup(w => w.KlantId, w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten));
 
-        var gepresteerd = (await db.Registraties
+        var gepresteerdeMinuten = (await db.Registraties
                 .Where(r => r.Datum >= van && r.Datum <= tot)
                 .Select(r => new { r.Project.KlantId, r.Datum, r.Start, r.Stop })
                 .ToListAsync())
             .GroupBy(r => (r.KlantId, r.Datum))
-            .ToDictionary(g => g.Key, g => g.Sum(r => RegistratieRegels.DuurMinuten(r.Start, r.Stop)));
+            .ToDictionary(g => g.Key, g => TePresterenBerekening.GepresteerdeMinuten(g.Select(r => (r.Start, r.Stop))));
 
         var vandaag = klok.Vandaag();
         var dagen = new List<DagOverzicht>();
@@ -70,7 +69,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
             var klantDagen = klanten
                 .Select(k => new KlantDag(
                     k.Id,
-                    gepresteerd.GetValueOrDefault((k.Id, datum)),
+                    gepresteerdeMinuten.GetValueOrDefault((k.Id, datum)),
                     TePresterenBerekening.Basis(regelingen[k.Id], datum)))
                 .Where(r => TePresterenBerekening.IsZichtbaar(r.GepresteerdeMinuten, r.TePresterenMinuten))
                 .ToList();

@@ -40,20 +40,20 @@ else
                     <ol class="dagen">
                         @foreach (var dag in maand.Dagen)
                         {
-                            var iso = dag.Datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            var iso = Tijdsweergave.IsoDatum(dag.Datum);
                             <li class="@DagKlassen(dag)" data-datum="@iso">
-                              <a href="registraties/@iso" class="daglink" title="Registraties van @Tijdsweergave.Datum(dag.Datum)">
-                                <span class="dagnummer">@dag.Datum.Day</span>
-                                <span class="weekdag">@Weekdag(dag.Datum)</span>
-                                <span class="regels">
-                                    @foreach (var klantDag in dag.Klanten)
-                                    {
-                                        <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"
-                                                   GepresteerdeMinuten="klantDag.GepresteerdeMinuten"
-                                                   TePresterenMinuten="klantDag.TePresterenMinuten" />
-                                    }
-                                </span>
-                              </a>
+                                <a href="registraties/@iso" class="daglink" title="Registraties van @Tijdsweergave.Datum(dag.Datum)">
+                                    <span class="dagnummer">@dag.Datum.Day</span>
+                                    <span class="weekdag">@Weekdag(dag.Datum)</span>
+                                    <span class="regels">
+                                        @foreach (var klantDag in dag.Klanten)
+                                        {
+                                            <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"
+                                                       GepresteerdeMinuten="klantDag.GepresteerdeMinuten"
+                                                       TePresterenMinuten="klantDag.TePresterenMinuten" />
+                                        }
+                                    </span>
+                                </a>
                             </li>
                         }
                     </ol>

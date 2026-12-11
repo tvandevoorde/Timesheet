@@ -24,4 +24,12 @@ public static class Tijdsweergave
 
     /// <summary>Datum als dd/MM/yyyy, ongeacht de cultuur van de thread.</summary>
     public static string Datum(DateOnly datum) => datum.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private const string IsoFormaat = "yyyy-MM-dd";
+
+    /// <summary>Datum als yyyy-MM-dd, voor routes en datumvelden.</summary>
+    public static string IsoDatum(DateOnly datum) => datum.ToString(IsoFormaat, CultureInfo.InvariantCulture);
+
+    public static bool LeesIsoDatum(string? tekst, out DateOnly datum) =>
+        DateOnly.TryParseExact(tekst, IsoFormaat, CultureInfo.InvariantCulture, DateTimeStyles.None, out datum);
 }

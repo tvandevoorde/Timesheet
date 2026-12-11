@@ -1,3 +1,5 @@
+using Timesheet.Core.Domein;
+
 namespace Timesheet.Core.Berekening;
 
 /// <summary>Een weekregeling zoals de rekenregels ze nodig hebben: vanaf welke dag hoeveel minuten per week.</summary>
@@ -44,6 +46,10 @@ public static class TePresterenBerekening
             return 0;
         return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
     }
+
+    /// <summary>Gepresteerde minuten: de som van (stop − start) over de registraties (§4.4).</summary>
+    public static int GepresteerdeMinuten(IEnumerable<(TimeOnly Start, TimeOnly Stop)> registraties) =>
+        registraties.Sum(r => RegistratieRegels.DuurMinuten(r.Start, r.Stop));
 
     /// <summary>Een klant verschijnt in een dagcel of maandtotaal als er iets te presteren of gepresteerd is.</summary>
     public static bool IsZichtbaar(int gepresteerdeMinuten, int tePresterenMinuten) =>
