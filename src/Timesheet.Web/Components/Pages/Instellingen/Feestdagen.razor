@@ -1,6 +1,188 @@
 @page "/instellingen/feestdagen"
+@page "/instellingen/feestdagen/{Jaar:int}"
+@using Timesheet.Core
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
+@inject FeestdagDienst FeestdagDienst
+@inject TimeProvider Klok
 
-<PageTitle>Feestdagen</PageTitle>
+<PageTitle>Feestdagen @_jaar</PageTitle>
 
 <h1>Feestdagen</h1>
-<p>Het feestdagenscherm volgt in een volgende stap.</p>
+
+<nav class="jaarnavigatie" aria-label="Jaarnavigatie">
+    <a href="instellingen/feestdagen/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    <span class="actief-jaar">@_jaar</span>
+    <a href="instellingen/feestdagen/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+</nav>
+
+@if (_ongeldigJaar)
+{
+    <p class="lege-toestand">@_jaar is geen geldig jaar. <a href="instellingen/feestdagen">Naar dit jaar</a></p>
+    return;
+}
+
+@if (!_geladen)
+{
+    <p>Laden…</p>
+    return;
+}
+
+<section class="formulier">
+    <h2>@(_bewerkId is null ? "Nieuwe feestdag" : "Feestdag aanpassen")</h2>
+    <label>
+        Datum
+        <input type="date" @bind="_datum" min="@Tijdsweergave.IsoDatum(new DateOnly(_jaar, 1, 1))" max="@Tijdsweergave.IsoDatum(new DateOnly(_jaar, 12, 31))" />
+    </label>
+    <label class="feestdagnaam">
+        Naam
+        <input @bind="_naam" maxlength="@Feestdag.MaxNaamLengte" />
+    </label>
+    <div class="acties">
+        <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Feestdag toevoegen" : "Feestdag opslaan")</button>
+        @if (_bewerkId is not null)
+        {
+            <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
+        }
+    </div>
+    <Foutenlijst Fouten="_fouten" />
+    <Waarschuwingenlijst Waarschuwingen="_waarschuwingen" />
+</section>
+
+<div class="acties feestdag-acties">
+    <button class="secundair" @onclick="BelgischeOpnieuwToevoegenAsync">Belgische feestdagen opnieuw toevoegen</button>
+    @if (_melding is not null)
+    {
+        <span class="melding" role="status">@_melding</span>
+    }
+</div>
+
+@if (_feestdagen.Count == 0)
+{
+    <p>Er zijn geen feestdagen in @_jaar.</p>
+}
+else
+{
+    <table class="lijst feestdagen">
+        <thead>
+            <tr><th>Datum</th><th>Dag</th><th>Naam</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var feestdag in _feestdagen)
+            {
+                <tr class="@(_bewerkId == feestdag.Id ? "in-bewerking" : null)">
+                    <td>@Tijdsweergave.Datum(feestdag.Datum)</td>
+                    <td>@feestdag.Datum.ToString("dddd", Tijdsweergave.Cultuur)</td>
+                    <td>@feestdag.Naam</td>
+                    <td class="rij-acties">
+                        @if (_verwijderId == feestdag.Id)
+                        {
+                            <span class="bevestiging">Verwijderen?</span>
+                            <button class="gevaar" @onclick="() => VerwijderenAsync(feestdag.Id)">Ja</button>
+                            <button class="secundair" @onclick="() => _verwijderId = null">Nee</button>
+                        }
+                        else
+                        {
+                            <button class="secundair" @onclick="() => Bewerken(feestdag)">Aanpassen</button>
+                            <button class="secundair" @onclick="() => _verwijderId = feestdag.Id">Verwijderen</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter]
+    public int? Jaar { get; set; }
+
+    private int _jaar;
+    private bool _ongeldigJaar;
+    private bool _geladen;
+    private IReadOnlyList<FeestdagItem> _feestdagen = [];
+
+    private DateOnly _datum;
+    private string _naam = "";
+    private int? _bewerkId;
+    private int? _verwijderId;
+    private IReadOnlyList<string> _fouten = [];
+    private IReadOnlyList<string> _waarschuwingen = [];
+    private string? _melding;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jaar = Jaar ?? Klok.Vandaag().Year;
+        _ongeldigJaar = _jaar <= DateOnly.MinValue.Year || _jaar >= DateOnly.MaxValue.Year;
+        if (_ongeldigJaar)
+            return;
+        _geladen = false;
+        FormulierLeegmaken();
+        _waarschuwingen = [];
+        _melding = null;
+        await LadenAsync();
+        _geladen = true;
+    }
+
+    private async Task LadenAsync() => _feestdagen = await FeestdagDienst.VanJaarAsync(_jaar);
+
+    private void FormulierLeegmaken()
+    {
+        _bewerkId = null;
+        _verwijderId = null;
+        var vandaag = Klok.Vandaag();
+        _datum = vandaag.Year == _jaar ? vandaag : new DateOnly(_jaar, 1, 1);
+        _naam = "";
+        _fouten = [];
+    }
+
+    private void Bewerken(FeestdagItem feestdag)
+    {
+        _verwijderId = null;
+        _bewerkId = feestdag.Id;
+        _datum = feestdag.Datum;
+        _naam = feestdag.Naam;
+        _fouten = [];
+        _waarschuwingen = [];
+    }
+
+    private async Task OpslaanAsync()
+    {
+        _melding = null;
+        Resultaat resultaat = _bewerkId is { } id
+            ? await FeestdagDienst.AanpassenAsync(id, _datum, _naam)
+            : await FeestdagDienst.ToevoegenAsync(_datum, _naam);
+        _waarschuwingen = resultaat.Waarschuwingen;
+        if (!resultaat.Geslaagd)
+        {
+            _fouten = resultaat.Fouten;
+            return;
+        }
+        FormulierLeegmaken();
+        await LadenAsync();
+    }
+
+    private async Task VerwijderenAsync(int id)
+    {
+        var resultaat = await FeestdagDienst.VerwijderenAsync(id);
+        _melding = null;
+        _waarschuwingen = [];
+        if (_bewerkId == id)
+            FormulierLeegmaken();
+        _verwijderId = null;
+        _fouten = resultaat.Fouten;
+        await LadenAsync();
+    }
+
+    private async Task BelgischeOpnieuwToevoegenAsync()
+    {
+        var resultaat = await FeestdagDienst.BelgischeOpnieuwToevoegenAsync(_jaar);
+        _fouten = resultaat.Fouten;
+        _waarschuwingen = [];
+        _melding = !resultaat.Geslaagd ? null
+            : resultaat.Waarde == 0 ? $"Er ontbraken geen Belgische feestdagen in {_jaar}."
+            : $"{resultaat.Waarde} feestdag(en) toegevoegd.";
+        await LadenAsync();
+    }
+}
