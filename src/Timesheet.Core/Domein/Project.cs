@@ -7,4 +7,5 @@ public class Project
     public Klant Klant { get; set; } = null!;
     public required string Naam { get; set; }
     public bool Gearchiveerd { get; set; }
+    public List<Registratie> Registraties { get; set; } = [];
 }

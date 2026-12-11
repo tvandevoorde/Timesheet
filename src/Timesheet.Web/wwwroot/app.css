@@ -162,14 +162,19 @@ a.knop.secundair { background: #fff; color: #1f2937; }
 .maand h2 { font-size: 0.85rem; margin: 0; padding: 0.3rem 0.4rem; text-transform: capitalize; border-bottom: 1px solid #e5e7eb; }
 .dagen { list-style: none; margin: 0; padding: 0; flex: 1; }
 
-.dag {
+.dag { border-bottom: 1px solid #f3f4f6; }
+
+.daglink {
     display: grid;
     grid-template-columns: 1.4rem 1.6rem 1fr;
     align-items: start;
     min-height: 1.35rem;
     padding: 0.1rem 0.3rem;
-    border-bottom: 1px solid #f3f4f6;
+    color: inherit;
+    text-decoration: none;
 }
+
+.daglink:hover { background: #eff6ff; }
 
 .dag.weekend { background: #f3f4f6; color: #6b7280; }
 .dag.vandaag { outline: 2px solid #2563eb; outline-offset: -2px; }
@@ -187,3 +192,12 @@ a.knop.secundair { background: #fff; color: #1f2937; }
     font-weight: 600;
     background: #f9fafb;
 }
+
+.dagnavigatie { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.actieve-dag { font-weight: 600; }
+select { font: inherit; padding: 0.3rem 0.4rem; }
+.registratieformulier .omschrijving { flex: 1 1 20rem; }
+.registratieformulier .duur output { padding: 0.3rem 0; font-variant-numeric: tabular-nums; min-width: 3rem; }
+.lijst.registraties { margin-bottom: 1rem; }
+.lijst tr.in-bewerking td { background: #eff6ff; }
+.dagtotaal { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; max-width: 20rem; font-weight: 600; }

@@ -8,6 +8,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
     public DbSet<Klant> Klanten => Set<Klant>();
     public DbSet<Project> Projecten => Set<Project>();
     public DbSet<Weekregeling> Weekregelingen => Set<Weekregeling>();
+    public DbSet<Registratie> Registraties => Set<Registratie>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +37,15 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             regeling.HasOne(w => w.Klant).WithMany(k => k.Weekregelingen).HasForeignKey(w => w.KlantId)
                 .OnDelete(DeleteBehavior.Restrict);
             regeling.HasIndex(w => new { w.KlantId, w.GeldigVanaf }).IsUnique();
+        });
+
+        modelBuilder.Entity<Registratie>(registratie =>
+        {
+            registratie.ToTable("Registraties");
+            registratie.Property(r => r.Omschrijving).HasMaxLength(RegistratieRegels.MaxOmschrijvingLengte);
+            registratie.HasOne(r => r.Project).WithMany(p => p.Registraties).HasForeignKey(r => r.ProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            registratie.HasIndex(r => r.Datum);
         });
     }
 }

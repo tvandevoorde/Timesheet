@@ -17,6 +17,7 @@ public static class TimesheetServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<KlantDienst>();
         services.AddScoped<JaaroverzichtDienst>();
+        services.AddScoped<RegistratieDienst>();
         return services;
     }
 }

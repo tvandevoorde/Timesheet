@@ -19,6 +19,9 @@ public static class Tijdsweergave
     public static string Weekuren(int weekMinuten) =>
         Berekening.Weekuren.UitMinuten(weekMinuten).ToString("0.##", Cultuur) + " u";
 
+    /// <summary>Tijdstip als HH:mm (bv. "09:00").</summary>
+    public static string Tijd(TimeOnly tijd) => tijd.ToString("HH:mm", CultureInfo.InvariantCulture);
+
     /// <summary>Datum als dd/MM/yyyy, ongeacht de cultuur van de thread.</summary>
     public static string Datum(DateOnly datum) => datum.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 }

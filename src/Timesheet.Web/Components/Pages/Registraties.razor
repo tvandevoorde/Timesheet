@@ -1,6 +1,305 @@
 @page "/registraties"
+@page "/registraties/{Datum}"
+@using System.Globalization
+@using Timesheet.Core
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
+@inject RegistratieDienst RegistratieDienst
+@inject KlantDienst KlantDienst
+@inject JaaroverzichtDienst JaaroverzichtDienst
+@inject TimeProvider Klok
+@inject NavigationManager Navigatie
 
-<PageTitle>Registraties</PageTitle>
+<PageTitle>Registraties @Tijdsweergave.Datum(_datum)</PageTitle>
 
 <h1>Registraties</h1>
-<p>Het registratiescherm volgt in een volgende stap.</p>
+
+@if (_ongeldigeDatum)
+{
+    <p class="lege-toestand">
+        "@Datum" is geen geldige datum. <a href="registraties">Naar vandaag</a>
+    </p>
+    return;
+}
+
+<nav class="dagnavigatie" aria-label="Dagnavigatie">
+    <a href="@Link(_datum.AddDays(-1))" class="knop secundair">◀ Vorige dag</a>
+    <input type="date" aria-label="Datum" value="@Iso(_datum)" @onchange="DatumGekozen" />
+    <a href="@Link(_datum.AddDays(1))" class="knop secundair">Volgende dag ▶</a>
+    <span class="actieve-dag">@_datum.ToString("dddd d MMMM yyyy", Tijdsweergave.Cultuur)</span>
+</nav>
+
+@if (!_geladen)
+{
+    <p>Laden…</p>
+    return;
+}
+
+<section class="formulier registratieformulier">
+    <h2>@(_bewerkId is null ? "Nieuwe registratie" : "Registratie aanpassen")</h2>
+    @if (_klanten.Count == 0)
+    {
+        <p class="volle-breedte">
+            Er zijn nog geen actieve klanten. Maak eerst een klant aan onder
+            <a href="instellingen/klanten">Instellingen → Klanten</a>.
+        </p>
+    }
+    else
+    {
+        <label>
+            Klant
+            <select @bind="_klantId" @bind:after="KlantGewijzigdAsync">
+                <option value="">Kies een klant</option>
+                @foreach (var klant in _klanten)
+                {
+                    <option value="@klant.Id">@klant.Code – @klant.Naam</option>
+                }
+            </select>
+        </label>
+        <label>
+            Project
+            <select @bind="_projectId" disabled="@(_klantId is null)">
+                <option value="">Kies een project</option>
+                @foreach (var project in _projecten)
+                {
+                    <option value="@project.Id">@project.Naam</option>
+                }
+            </select>
+        </label>
+        <label>
+            Start
+            <input type="time" step="@(RegistratieRegels.TijdStapMinuten * 60)" @bind="_start" @bind:event="oninput" />
+        </label>
+        <label>
+            Stop
+            <input type="time" step="@(RegistratieRegels.TijdStapMinuten * 60)" @bind="_stop" @bind:event="oninput" />
+        </label>
+        <label class="duur">
+            Duur
+            <output>@Duur</output>
+        </label>
+        <label class="omschrijving">
+            Omschrijving
+            <input @bind="_omschrijving" maxlength="@RegistratieRegels.MaxOmschrijvingLengte" />
+        </label>
+        <div class="acties volle-breedte">
+            <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Registratie toevoegen" : "Registratie opslaan")</button>
+            @if (_bewerkId is not null)
+            {
+                <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
+            }
+        </div>
+    }
+    <Foutenlijst Fouten="_fouten" />
+</section>
+
+@if (_registraties.Count == 0)
+{
+    <p>Er zijn nog geen registraties op deze dag.</p>
+}
+else
+{
+    <table class="lijst registraties">
+        <thead>
+            <tr><th>Tijd</th><th>Klant</th><th>Project</th><th>Omschrijving</th><th>Duur</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var registratie in _registraties)
+            {
+                <tr class="@(_bewerkId == registratie.Id ? "in-bewerking" : null)">
+                    <td>@Tijdsweergave.Tijd(registratie.Start)–@Tijdsweergave.Tijd(registratie.Stop)</td>
+                    <td><span class="klantcode" style="color: @registratie.KlantKleur">@registratie.KlantCode</span></td>
+                    <td>@registratie.ProjectNaam</td>
+                    <td>@registratie.Omschrijving</td>
+                    <td>@Tijdsweergave.UurMinuten(registratie.DuurMinuten)</td>
+                    <td class="rij-acties">
+                        @if (_verwijderId == registratie.Id)
+                        {
+                            <span class="bevestiging">Verwijderen?</span>
+                            <button class="gevaar" @onclick="() => VerwijderenAsync(registratie.Id)">Ja</button>
+                            <button class="secundair" @onclick="() => _verwijderId = null">Nee</button>
+                        }
+                        else
+                        {
+                            <button class="secundair" @onclick="() => BewerkenAsync(registratie)">Aanpassen</button>
+                            <button class="secundair" @onclick="() => _verwijderId = registratie.Id">Verwijderen</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_dagTotaal is { Dag.Klanten.Count: > 0 })
+{
+    <footer class="dagtotaal">
+        <h2>Dagtotaal</h2>
+        @foreach (var klantDag in _dagTotaal.Dag.Klanten)
+        {
+            <KlantUren Klant="_dagTotaal.Klanten[klantDag.KlantId]"
+                       GepresteerdeMinuten="klantDag.GepresteerdeMinuten"
+                       TePresterenMinuten="klantDag.TePresterenMinuten" />
+        }
+    </footer>
+}
+
+@code {
+    [Parameter]
+    public string? Datum { get; set; }
+
+    private DateOnly _datum;
+    private bool _ongeldigeDatum;
+    private bool _geladen;
+
+    private IReadOnlyList<KlantItem> _klanten = [];
+    private IReadOnlyList<ProjectItem> _projecten = [];
+    private IReadOnlyList<RegistratieItem> _registraties = [];
+    private DagTotaal? _dagTotaal;
+
+    private int? _klantId;
+    private int? _projectId;
+    private TimeOnly? _start;
+    private TimeOnly? _stop;
+    private string? _omschrijving;
+    private int? _bewerkId;
+    private int? _verwijderId;
+    private IReadOnlyList<string> _fouten = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _ongeldigeDatum = false;
+        if (Datum is null)
+            _datum = Klok.Vandaag();
+        else if (DateOnly.TryParseExact(Datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+            _datum = datum;
+        else
+        {
+            _ongeldigeDatum = true;
+            return;
+        }
+
+        _geladen = false;
+        _klanten = await KlantDienst.LijstAsync();
+        await FormulierLeegmakenAsync(behoudKlantEnProject: true);
+        await DagLadenAsync();
+        _geladen = true;
+    }
+
+    private string Duur =>
+        _start is { } start && _stop is { } stop && stop > start
+            ? Tijdsweergave.UurMinuten(RegistratieRegels.DuurMinuten(start, stop))
+            : "–";
+
+    private static string Iso(DateOnly datum) => datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Link(DateOnly datum) => $"registraties/{Iso(datum)}";
+
+    private void DatumGekozen(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var datum))
+            Navigatie.NavigateTo(Link(datum));
+    }
+
+    private async Task DagLadenAsync()
+    {
+        _registraties = await RegistratieDienst.VanDagAsync(_datum);
+        _dagTotaal = await JaaroverzichtDienst.DagAsync(_datum);
+    }
+
+    private async Task KlantGewijzigdAsync()
+    {
+        _projectId = null;
+        await ProjectenLadenAsync(huidigProjectId: null);
+        if (_projecten.Count == 1)
+            _projectId = _projecten[0].Id;
+    }
+
+    /// <summary>De actieve projecten van de gekozen klant, plus het (eventueel gearchiveerde) project van de registratie in bewerking.</summary>
+    private async Task ProjectenLadenAsync(int? huidigProjectId)
+    {
+        _projecten = _klantId is { } klantId
+            ? (await KlantDienst.ProjectenAsync(klantId, inclusiefGearchiveerd: true))
+                .Where(p => !p.Gearchiveerd || p.Id == huidigProjectId)
+                .ToList()
+            : [];
+    }
+
+    private async Task OpslaanAsync()
+    {
+        var invoer = new RegistratieInvoer(_klantId, _projectId, _datum, _start, _stop, _omschrijving);
+        if (_bewerkId is { } id)
+        {
+            var resultaat = await RegistratieDienst.AanpassenAsync(id, invoer);
+            _fouten = resultaat.Fouten;
+            if (!resultaat.Geslaagd)
+                return;
+            await FormulierLeegmakenAsync(behoudKlantEnProject: false);
+        }
+        else
+        {
+            var resultaat = await RegistratieDienst.ToevoegenAsync(invoer);
+            _fouten = resultaat.Fouten;
+            if (!resultaat.Geslaagd)
+                return;
+            // Klaar voor de volgende registratie: dezelfde klant en hetzelfde project, aansluitend op de vorige.
+            _start = _stop;
+            _stop = null;
+            _omschrijving = null;
+        }
+        await DagLadenAsync();
+    }
+
+    private async Task BewerkenAsync(RegistratieItem registratie)
+    {
+        _verwijderId = null;
+        _fouten = [];
+        _bewerkId = registratie.Id;
+        if (_klanten.All(k => k.Id != registratie.KlantId))
+        {
+            // Een gearchiveerde klant blijft kiesbaar voor de registratie die al op die klant staat.
+            var klant = await KlantDienst.OphalenAsync(registratie.KlantId);
+            if (klant is not null)
+                _klanten = [.. _klanten, klant];
+        }
+        _klantId = registratie.KlantId;
+        await ProjectenLadenAsync(huidigProjectId: registratie.ProjectId);
+        _projectId = registratie.ProjectId;
+        _start = registratie.Start;
+        _stop = registratie.Stop;
+        _omschrijving = registratie.Omschrijving;
+    }
+
+    private async Task VerwijderenAsync(int id)
+    {
+        var resultaat = await RegistratieDienst.VerwijderenAsync(id);
+        _fouten = resultaat.Fouten;
+        _verwijderId = null;
+        if (_bewerkId == id)
+            await FormulierLeegmakenAsync(behoudKlantEnProject: false);
+        await DagLadenAsync();
+    }
+
+    private Task FormulierLeegmaken() => FormulierLeegmakenAsync(behoudKlantEnProject: false);
+
+    private async Task FormulierLeegmakenAsync(bool behoudKlantEnProject)
+    {
+        var bewerkte = _bewerkId is not null;
+        _bewerkId = null;
+        _verwijderId = null;
+        _fouten = [];
+        _start = null;
+        _stop = null;
+        _omschrijving = null;
+        _klanten = _klanten.Where(k => !k.Gearchiveerd).ToList();
+        if (!behoudKlantEnProject || bewerkte || _klanten.All(k => k.Id != _klantId))
+        {
+            _klantId = _klanten.Count == 1 ? _klanten[0].Id : null;
+            _projectId = null;
+        }
+        await ProjectenLadenAsync(huidigProjectId: null);
+        if (_projecten.All(p => p.Id != _projectId))
+            _projectId = _projecten.Count == 1 ? _projecten[0].Id : null;
+    }
+}

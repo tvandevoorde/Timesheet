@@ -15,7 +15,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211212546_Weekregelingen";
+    public override string LastMigrationId => "20261211213723_Registraties";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -85,6 +85,38 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Projecten");
             });
 
+        modelBuilder.Entity("Timesheet.Core.Domein.Registratie", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("Datum")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Omschrijving")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("ProjectId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<TimeOnly>("Start")
+                    .HasColumnType("TEXT");
+
+                b.Property<TimeOnly>("Stop")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Datum");
+
+                b.HasIndex("ProjectId");
+
+                b.ToTable("Registraties");
+            });
+
         modelBuilder.Entity("Timesheet.Core.Domein.Weekregeling", b =>
             {
                 b.Property<int>("Id")
@@ -119,6 +151,17 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Klant");
             });
 
+        modelBuilder.Entity("Timesheet.Core.Domein.Registratie", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Project", "Project")
+                    .WithMany("Registraties")
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Project");
+            });
+
         modelBuilder.Entity("Timesheet.Core.Domein.Weekregeling", b =>
             {
                 b.HasOne("Timesheet.Core.Domein.Klant", "Klant")
@@ -135,6 +178,11 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Projecten");
 
                 b.Navigation("Weekregelingen");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Project", b =>
+            {
+                b.Navigation("Registraties");
             });
 #pragma warning restore 612, 618
     }

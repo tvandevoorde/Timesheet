@@ -40,7 +40,9 @@ else
                     <ol class="dagen">
                         @foreach (var dag in maand.Dagen)
                         {
-                            <li class="@DagKlassen(dag)" data-datum="@dag.Datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+                            var iso = dag.Datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            <li class="@DagKlassen(dag)" data-datum="@iso">
+                              <a href="registraties/@iso" class="daglink" title="Registraties van @Tijdsweergave.Datum(dag.Datum)">
                                 <span class="dagnummer">@dag.Datum.Day</span>
                                 <span class="weekdag">@Weekdag(dag.Datum)</span>
                                 <span class="regels">
@@ -51,6 +53,7 @@ else
                                                    TePresterenMinuten="klantDag.TePresterenMinuten" />
                                     }
                                 </span>
+                              </a>
                             </li>
                         }
                     </ol>

@@ -126,16 +126,19 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         return Resultaat.Ok();
     }
 
-    /// <summary>
-    /// Verwijdert een project. Er bestaan nog geen verwijzingen naar projecten;
-    /// zodra registraties bestaan (ticket 04) wordt verwijderen geweigerd als er registraties op staan.
-    /// </summary>
+    /// <summary>Verwijdert een project, alleen zolang er geen registraties op staan (anders: archiveren).</summary>
     public async Task<Resultaat> ProjectVerwijderenAsync(int projectId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
         var project = await db.Projecten.FindAsync(projectId);
         if (project is null)
             return Resultaat.Mislukt([ProjectBestaatNiet]);
+
+        var aantalRegistraties = await db.Registraties.CountAsync(r => r.ProjectId == projectId);
+        if (aantalRegistraties > 0)
+            return Resultaat.Mislukt([
+                $"Dit project heeft {aantalRegistraties} registratie(s) en kan niet verwijderd worden. Archiveer het project in de plaats."
+            ]);
 
         db.Projecten.Remove(project);
         await db.SaveChangesAsync();
