@@ -46,6 +46,10 @@ else
                                     <span class="dagnummer">@dag.Datum.Day</span>
                                     <span class="weekdag">@Weekdag(dag.Datum)</span>
                                     <span class="regels">
+                                        @if (dag.Feestdag is { } feestdag)
+                                        {
+                                            <span class="label label-feestdag" title="@feestdag">Feestdag</span>
+                                        }
                                         @foreach (var klantDag in dag.Klanten)
                                         {
                                             <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"
@@ -90,5 +94,5 @@ else
     private static string Weekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
 
     private static string DagKlassen(DagOverzicht dag) =>
-        string.Join(' ', new[] { "dag", dag.IsWeekend ? "weekend" : null, dag.IsVandaag ? "vandaag" : null }.Where(k => k is not null));
+        string.Join(' ', new[] { "dag", dag.IsWeekend ? "weekend" : null, dag.Feestdag is not null ? "feestdag" : null, dag.IsVandaag ? "vandaag" : null }.Where(k => k is not null));
 }

@@ -1,0 +1,14 @@
+@if (Waarschuwingen.Count > 0)
+{
+    <ul class="waarschuwingen" role="status">
+        @foreach (var waarschuwing in Waarschuwingen)
+        {
+            <li>@waarschuwing</li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Waarschuwingen { get; set; } = [];
+}

@@ -34,6 +34,13 @@
     return;
 }
 
+@if (_dagTotaal?.Dag.Feestdag is { } feestdag)
+{
+    <p class="melding feestdag" role="status">
+        Deze dag is een feestdag: <strong>@feestdag</strong>. Er zijn geen te presteren uren; registreren mag wel.
+    </p>
+}
+
 <section class="formulier registratieformulier">
     <h2>@(_bewerkId is null ? "Nieuwe registratie" : "Registratie aanpassen")</h2>
     @if (_klanten.Count == 0)
