@@ -1,7 +1,16 @@
 namespace Timesheet.Core.Berekening;
 
 /// <summary>Een weekregeling zoals de rekenregels ze nodig hebben: vanaf welke dag hoeveel minuten per week.</summary>
-public readonly record struct RegelingPeriode(DateOnly GeldigVanaf, int WeekMinuten);
+public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int WeekMinuten);
+
+/// <summary>Gepresteerde en te presteren minuten van één klant op één dag.</summary>
+public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
+
+/// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
+public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, IReadOnlyList<KlantDag> Klanten);
+
+/// <summary>Maandtotaal van één klant.</summary>
+public record KlantTotaal(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
 
 /// <summary>
 /// Pure rekenregels voor de te presteren uren (plan.md §4). Geen databanktoegang; alles in hele minuten.
@@ -10,10 +19,10 @@ public static class TePresterenBerekening
 {
     public const int Werkdagen = 5;
 
-    /// <summary>De weekregeling met de grootste geldig-vanaf ≤ dag, of null als er geen geldt.</summary>
-    public static int? GeldendeWeekMinuten(IEnumerable<RegelingPeriode> regelingen, DateOnly dag)
+    /// <summary>De weekregeling met de grootste geldig-vanaf ≤ dag, of null als er geen geldt (§4.1 stap 1).</summary>
+    public static int? GeldendeWeekMinuten(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag)
     {
-        RegelingPeriode? geldend = null;
+        WeekregelingPeriode? geldend = null;
         foreach (var regeling in regelingen)
         {
             if (regeling.GeldigVanaf <= dag && (geldend is null || regeling.GeldigVanaf > geldend.Value.GeldigVanaf))
@@ -28,11 +37,24 @@ public static class TePresterenBerekening
 
     public static bool IsWeekend(DateOnly dag) => dag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
-    /// <summary>Basis te presteren minuten voor een klant op een dag (plan.md §4.1).</summary>
-    public static int Basis(IEnumerable<RegelingPeriode> regelingen, DateOnly dag)
+    /// <summary>Basis te presteren minuten voor een klant op een dag (§4.1).</summary>
+    public static int Basis(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag)
     {
         if (IsWeekend(dag))
             return 0;
         return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
     }
+
+    /// <summary>Een klant verschijnt in een dagcel of maandtotaal als er iets te presteren of gepresteerd is.</summary>
+    public static bool IsZichtbaar(int gepresteerdeMinuten, int tePresterenMinuten) =>
+        gepresteerdeMinuten > 0 || tePresterenMinuten > 0;
+
+    /// <summary>Maandtotaal per klant: de som van de dagen (§4.5), alleen voor zichtbare klanten.</summary>
+    public static IReadOnlyList<KlantTotaal> MaandTotalen(IEnumerable<DagOverzicht> dagen) =>
+        dagen
+            .SelectMany(d => d.Klanten)
+            .GroupBy(r => r.KlantId)
+            .Select(g => new KlantTotaal(g.Key, g.Sum(r => r.GepresteerdeMinuten), g.Sum(r => r.TePresterenMinuten)))
+            .Where(t => IsZichtbaar(t.GepresteerdeMinuten, t.TePresterenMinuten))
+            .ToList();
 }

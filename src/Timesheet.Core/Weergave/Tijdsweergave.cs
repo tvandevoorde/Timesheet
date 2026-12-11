@@ -1,9 +1,12 @@
 using System.Globalization;
+using Timesheet.Core.Berekening;
 
 namespace Timesheet.Core.Weergave;
 
 public static class Tijdsweergave
 {
+    public static readonly CultureInfo Cultuur = CultureInfo.GetCultureInfo("nl-BE");
+
     /// <summary>Minuten als uu:mm; uren mogen boven 24 gaan (bv. 9120 → "152:00").</summary>
     public static string UurMinuten(int minuten)
     {
@@ -14,8 +17,8 @@ public static class Tijdsweergave
 
     /// <summary>Weekminuten als uren met hoogstens twee decimalen (bv. 2250 → "37,5 u").</summary>
     public static string Weekuren(int weekMinuten) =>
-        (weekMinuten / 60m).ToString("0.##", CultureInfo.GetCultureInfo("nl-BE")) + " u";
+        Berekening.Weekuren.UitMinuten(weekMinuten).ToString("0.##", Cultuur) + " u";
 
-    /// <summary>Weekminuten als decimaal getal voor een invoerveld (bv. 2250 → 37.5).</summary>
-    public static decimal NaarWeekuren(int weekMinuten) => weekMinuten / 60m;
+    /// <summary>Datum als dd/MM/yyyy, ongeacht de cultuur van de thread.</summary>
+    public static string Datum(DateOnly datum) => datum.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 }

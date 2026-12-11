@@ -1,3 +1,4 @@
+using Timesheet.Core.Berekening;
 using Timesheet.Core.Diensten;
 
 namespace Timesheet.Tests;
@@ -33,13 +34,14 @@ public sealed class JaaroverzichtTests : IDisposable
     [InlineData("37.7", 452)] // 452,4 → 452
     [InlineData("37.9", 455)] // 454,8 → 455
     [InlineData("37.5", 450)] // 7:30
+    [InlineData("37.75", 453)] // 2265 / 5, exact
     public async Task Dagwaarde_is_weekuren_gedeeld_door_vijf_afgerond_op_de_minuut(string weekuren, int verwachteMinuten)
     {
         var acme = await KlantMetRegelingAsync("Acme", "AC", decimal.Parse(weekuren, System.Globalization.CultureInfo.InvariantCulture), new DateOnly(2026, 1, 1));
 
         var overzicht = await _overzicht.BerekenAsync(2026);
 
-        Assert.Equal(verwachteMinuten, Assert.Single(Dag(overzicht, 2, 3).Klanten, r => r.KlantId == acme).TePresteren);
+        Assert.Equal(verwachteMinuten, Assert.Single(Dag(overzicht, 2, 3).Klanten, r => r.KlantId == acme).TePresterenMinuten);
     }
 
     [Fact]
@@ -50,9 +52,9 @@ public sealed class JaaroverzichtTests : IDisposable
 
         var overzicht = await _overzicht.BerekenAsync(2026);
 
-        Assert.Equal(480, Assert.Single(Dag(overzicht, 2, 10).Klanten).TePresteren); // dinsdag
-        Assert.Equal(240, Assert.Single(Dag(overzicht, 2, 11).Klanten).TePresteren); // woensdag
-        Assert.Equal(240, Assert.Single(Dag(overzicht, 2, 12).Klanten).TePresteren); // donderdag
+        Assert.Equal(480, Assert.Single(Dag(overzicht, 2, 10).Klanten).TePresterenMinuten); // dinsdag
+        Assert.Equal(240, Assert.Single(Dag(overzicht, 2, 11).Klanten).TePresterenMinuten); // woensdag
+        Assert.Equal(240, Assert.Single(Dag(overzicht, 2, 12).Klanten).TePresterenMinuten); // donderdag
     }
 
     [Fact]
@@ -123,7 +125,7 @@ public sealed class JaaroverzichtTests : IDisposable
         foreach (var dag in new[] { 2, 3, 4, 5, 6 })
         {
             var regel = Assert.Single(Dag(overzicht, 2, dag).Klanten);
-            Assert.Equal(new KlantDag(acme, Gepresteerd: 0, TePresteren: 480), regel);
+            Assert.Equal(new KlantDag(acme, GepresteerdeMinuten: 0, TePresterenMinuten: 480), regel);
             Assert.False(Dag(overzicht, 2, dag).IsWeekend);
         }
         // Zaterdag 7 en zondag 8 februari 2026

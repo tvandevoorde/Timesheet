@@ -1,4 +1,6 @@
 @page "/instellingen/klanten/{Id:int}"
+@using Timesheet.Core
+@using Timesheet.Core.Berekening
 @using Timesheet.Core.Diensten
 @using Timesheet.Core.Domein
 @using Timesheet.Core.Weergave
@@ -95,7 +97,7 @@ else
                     @foreach (var regeling in _regelingen)
                     {
                         <tr>
-                            <td>@regeling.GeldigVanaf.ToString("dd/MM/yyyy")</td>
+                            <td>@Tijdsweergave.Datum(regeling.GeldigVanaf)</td>
                             <td>@Tijdsweergave.Weekuren(regeling.WeekMinuten)</td>
                             <td>@Tijdsweergave.UurMinuten(regeling.DagMinuten)/dag</td>
                             <td class="rij-acties">
@@ -226,7 +228,7 @@ else
     private void RegelingFormulierLeegmaken()
     {
         _regelingBewerkId = null;
-        _regelingVanaf = DateOnly.FromDateTime(Klok.GetLocalNow().DateTime);
+        _regelingVanaf = Klok.Vandaag();
         _regelingUren = 0;
         _regelingFouten = [];
     }
@@ -235,7 +237,7 @@ else
     {
         _regelingBewerkId = regeling.Id;
         _regelingVanaf = regeling.GeldigVanaf;
-        _regelingUren = Tijdsweergave.NaarWeekuren(regeling.WeekMinuten);
+        _regelingUren = Weekuren.UitMinuten(regeling.WeekMinuten);
         _regelingFouten = [];
     }
 

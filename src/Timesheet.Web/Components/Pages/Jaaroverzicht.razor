@@ -1,6 +1,8 @@
 @page "/"
 @page "/jaar/{Jaar:int}"
 @using System.Globalization
+@using Timesheet.Core
+@using Timesheet.Core.Berekening
 @using Timesheet.Core.Diensten
 @using Timesheet.Core.Weergave
 @inject JaaroverzichtDienst JaaroverzichtDienst
@@ -42,13 +44,11 @@ else
                                 <span class="dagnummer">@dag.Datum.Day</span>
                                 <span class="weekdag">@Weekdag(dag.Datum)</span>
                                 <span class="regels">
-                                    @foreach (var regel in dag.Klanten)
+                                    @foreach (var klantDag in dag.Klanten)
                                     {
-                                        var klant = _overzicht.Klanten[regel.KlantId];
-                                        <span class="regel" data-klant="@klant.Code">
-                                            <span class="klantcode" style="color: @klant.Kleur">@klant.Code</span>
-                                            @Tijdsweergave.UurMinuten(regel.Gepresteerd)/@Tijdsweergave.UurMinuten(regel.TePresteren)
-                                        </span>
+                                        <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"
+                                                   GepresteerdeMinuten="klantDag.GepresteerdeMinuten"
+                                                   TePresterenMinuten="klantDag.TePresterenMinuten" />
                                     }
                                 </span>
                             </li>
@@ -57,11 +57,9 @@ else
                     <footer class="maandtotaal">
                         @foreach (var totaal in maand.Totalen)
                         {
-                            var klant = _overzicht.Klanten[totaal.KlantId];
-                            <span class="regel" data-klant="@klant.Code">
-                                <span class="klantcode" style="color: @klant.Kleur">@klant.Code</span>
-                                @Tijdsweergave.UurMinuten(totaal.Gepresteerd)/@Tijdsweergave.UurMinuten(totaal.TePresteren)
-                            </span>
+                            <KlantUren Klant="_overzicht.Klanten[totaal.KlantId]"
+                                       GepresteerdeMinuten="totaal.GepresteerdeMinuten"
+                                       TePresterenMinuten="totaal.TePresterenMinuten" />
                         }
                     </footer>
                 </section>
@@ -71,7 +69,7 @@ else
 }
 
 @code {
-    private static readonly CultureInfo Cultuur = CultureInfo.GetCultureInfo("nl-BE");
+    private static CultureInfo Cultuur => Tijdsweergave.Cultuur;
 
     [Parameter]
     public int? Jaar { get; set; }
@@ -81,7 +79,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        _jaar = Jaar ?? Klok.GetLocalNow().Year;
+        _jaar = Jaar ?? Klok.Vandaag().Year;
         _overzicht = null;
         _overzicht = await JaaroverzichtDienst.BerekenAsync(_jaar);
     }

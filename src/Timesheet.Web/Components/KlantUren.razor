@@ -1,0 +1,19 @@
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Weergave
+
+@* Eén regel "CODE gepresteerd/te presteren", de code in de kleur van de klant. *@
+<span class="regel" data-klant="@Klant.Code">
+    <span class="klantcode" style="color: @Klant.Kleur">@Klant.Code</span>
+    @Tijdsweergave.UurMinuten(GepresteerdeMinuten)/@Tijdsweergave.UurMinuten(TePresterenMinuten)
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public OverzichtKlant Klant { get; set; } = null!;
+
+    [Parameter]
+    public int GepresteerdeMinuten { get; set; }
+
+    [Parameter]
+    public int TePresterenMinuten { get; set; }
+}
