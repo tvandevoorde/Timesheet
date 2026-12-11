@@ -4,6 +4,7 @@
     <Project Path="src/Timesheet.Web/Timesheet.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Timesheet.E2E/Timesheet.E2E.csproj" />
     <Project Path="tests/Timesheet.Tests/Timesheet.Tests.csproj" />
   </Folder>
 </Solution>

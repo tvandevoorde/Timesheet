@@ -13,7 +13,8 @@
     </span>
 </nav>
 
-<main>
+@* data-interactief: laat end-to-end tests wachten tot de pagina interactief is. *@
+<main data-interactief="@(RendererInfo.IsInteractive ? "ja" : "nee")">
     @Body
 </main>
 
