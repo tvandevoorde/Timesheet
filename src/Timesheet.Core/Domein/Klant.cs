@@ -8,4 +8,5 @@ public class Klant
     public required string Kleur { get; set; }
     public bool Gearchiveerd { get; set; }
     public List<Project> Projecten { get; set; } = [];
+    public List<Weekregeling> Weekregelingen { get; set; } = [];
 }

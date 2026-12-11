@@ -14,7 +14,9 @@ public static class TimesheetServiceCollectionExtensions
     public static IServiceCollection AddTimesheetCore(this IServiceCollection services, string databankPad)
     {
         services.AddDbContextFactory<TimesheetDbContext>(o => o.UseSqlite($"Data Source={databankPad}"));
+        services.AddSingleton(TimeProvider.System);
         services.AddScoped<KlantDienst>();
+        services.AddScoped<JaaroverzichtDienst>();
         return services;
     }
 }

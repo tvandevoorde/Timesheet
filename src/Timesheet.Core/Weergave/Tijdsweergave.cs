@@ -1,0 +1,21 @@
+using System.Globalization;
+
+namespace Timesheet.Core.Weergave;
+
+public static class Tijdsweergave
+{
+    /// <summary>Minuten als uu:mm; uren mogen boven 24 gaan (bv. 9120 → "152:00").</summary>
+    public static string UurMinuten(int minuten)
+    {
+        var teken = minuten < 0 ? "-" : "";
+        var absoluut = Math.Abs(minuten);
+        return $"{teken}{absoluut / 60}:{absoluut % 60:00}";
+    }
+
+    /// <summary>Weekminuten als uren met hoogstens twee decimalen (bv. 2250 → "37,5 u").</summary>
+    public static string Weekuren(int weekMinuten) =>
+        (weekMinuten / 60m).ToString("0.##", CultureInfo.GetCultureInfo("nl-BE")) + " u";
+
+    /// <summary>Weekminuten als decimaal getal voor een invoerveld (bv. 2250 → 37.5).</summary>
+    public static decimal NaarWeekuren(int weekMinuten) => weekMinuten / 60m;
+}

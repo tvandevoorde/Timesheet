@@ -7,7 +7,7 @@ public sealed class ProjectenTests : IDisposable
     private readonly TestDatabank _db = new();
     private readonly KlantDienst _klanten;
 
-    public ProjectenTests() => _klanten = new KlantDienst(_db);
+    public ProjectenTests() => _klanten = new KlantDienst(_db, TimeProvider.System);
 
     public void Dispose() => _db.Dispose();
 

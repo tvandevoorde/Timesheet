@@ -1,6 +1,7 @@
 @page "/instellingen/klanten"
 @using Timesheet.Core.Diensten
 @using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
 @inject KlantDienst KlantDienst
 
 <PageTitle>Klanten</PageTitle>
@@ -47,7 +48,7 @@ else
 {
     <table class="lijst">
         <thead>
-            <tr><th>Klantcode</th><th>Naam</th><th>Kleur</th><th>Status</th></tr>
+            <tr><th>Klantcode</th><th>Naam</th><th>Kleur</th><th>Weekuren</th><th>Status</th></tr>
         </thead>
         <tbody>
             @foreach (var klant in _klanten)
@@ -56,6 +57,7 @@ else
                     <td><span class="klantcode" style="color: @klant.Kleur">@klant.Code</span></td>
                     <td><a href="instellingen/klanten/@klant.Id">@klant.Naam</a></td>
                     <td><span class="kleurstaal" style="background: @klant.Kleur"></span> @klant.Kleur</td>
+                    <td>@(klant.HuidigeWeekMinuten is { } week ? Tijdsweergave.Weekuren(week) : "—")</td>
                     <td>@(klant.Gearchiveerd ? "Gearchiveerd" : "Actief")</td>
                 </tr>
             }

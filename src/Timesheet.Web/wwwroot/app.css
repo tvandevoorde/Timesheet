@@ -122,3 +122,68 @@ button.gevaar { background: #b91c1c; border-color: #b91c1c; }
     color: #374151;
     vertical-align: middle;
 }
+
+/* Jaaroverzicht */
+.visueel-verborgen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+a.knop {
+    display: inline-block;
+    padding: 0.35rem 0.9rem;
+    border: 1px solid #1f2937;
+    border-radius: 4px;
+    text-decoration: none;
+}
+
+a.knop.secundair { background: #fff; color: #1f2937; }
+
+.jaarnavigatie { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.actief-jaar { font-size: 1.5rem; font-weight: 700; }
+.lege-toestand { padding: 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; max-width: 40rem; }
+.uren-invoer { width: 6rem; }
+
+.jaar-scroll { overflow-x: auto; padding-bottom: 0.5rem; }
+
+.jaarraster {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(9.5rem, 1fr));
+    gap: 0.4rem;
+    min-width: max-content;
+    font-size: 12px;
+}
+
+.maand { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; display: flex; flex-direction: column; }
+.maand h2 { font-size: 0.85rem; margin: 0; padding: 0.3rem 0.4rem; text-transform: capitalize; border-bottom: 1px solid #e5e7eb; }
+.dagen { list-style: none; margin: 0; padding: 0; flex: 1; }
+
+.dag {
+    display: grid;
+    grid-template-columns: 1.4rem 1.6rem 1fr;
+    align-items: start;
+    min-height: 1.35rem;
+    padding: 0.1rem 0.3rem;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.dag.weekend { background: #f3f4f6; color: #6b7280; }
+.dag.vandaag { outline: 2px solid #2563eb; outline-offset: -2px; }
+.dagnummer { font-weight: 600; text-align: right; padding-right: 0.25rem; }
+.weekdag { color: #9ca3af; }
+.regels { display: flex; flex-direction: column; }
+.regel { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.regel .klantcode { display: inline-block; min-width: 2.4rem; }
+
+.maandtotaal {
+    display: flex;
+    flex-direction: column;
+    padding: 0.3rem 0.4rem;
+    border-top: 2px solid #d1d5db;
+    font-weight: 600;
+    background: #f9fafb;
+}

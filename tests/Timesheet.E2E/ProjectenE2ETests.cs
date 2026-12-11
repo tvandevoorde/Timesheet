@@ -59,6 +59,6 @@ public sealed class ProjectenE2ETests(AppFixture app) : IClassFixture<AppFixture
     private static async Task VoegProjectToeAsync(IPage pagina, string naam)
     {
         await pagina.GetByLabel("Nieuw project").FillAsync(naam);
-        await pagina.GetByRole(AriaRole.Button, new() { Name = "Toevoegen" }).ClickAsync();
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Toevoegen", Exact = true }).ClickAsync();
     }
 }

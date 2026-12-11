@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
 
@@ -7,19 +9,32 @@ namespace Timesheet.Core.Diensten;
 
 public record KlantInvoer(string Naam, string Code, string Kleur);
 
-public record KlantItem(int Id, string Naam, string Code, string Kleur, bool Gearchiveerd);
+/// <param name="HuidigeWeekMinuten">De weekregeling die vandaag geldt, of null als er (nog) geen geldt.</param>
+public record KlantItem(int Id, string Naam, string Code, string Kleur, bool Gearchiveerd, int? HuidigeWeekMinuten);
 
 public record ProjectItem(int Id, int KlantId, string Naam, bool Gearchiveerd);
 
-public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
+public record WeekregelingItem(int Id, int KlantId, DateOnly GeldigVanaf, int WeekMinuten, int DagMinuten);
+
+public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok)
 {
     private const string KlantBestaatNiet = "Deze klant bestaat niet (meer).";
     private const string ProjectBestaatNiet = "Dit project bestaat niet (meer).";
     private const string KlantNietOpgeslagen = "De klant kon niet opgeslagen worden: naam of code is intussen al in gebruik.";
+    private const string WeekregelingNietOpgeslagen = "De weekregeling kon niet opgeslagen worden: er bestaat intussen al een regeling op die datum.";
     private const string ProjectNietOpgeslagen = "Het project kon niet opgeslagen worden: de naam is intussen al in gebruik.";
 
-    private static readonly Expression<Func<Klant, KlantItem>> NaarItem =
-        k => new KlantItem(k.Id, k.Naam, k.Code, k.Kleur, k.Gearchiveerd);
+    private const string WeekregelingBestaatNiet = "Deze weekregeling bestaat niet (meer).";
+
+    private DateOnly Vandaag => DateOnly.FromDateTime(klok.GetLocalNow().DateTime);
+
+    private static Expression<Func<Klant, KlantItem>> NaarItem(DateOnly vandaag) =>
+        k => new KlantItem(k.Id, k.Naam, k.Code, k.Kleur, k.Gearchiveerd,
+            k.Weekregelingen
+                .Where(w => w.GeldigVanaf <= vandaag)
+                .OrderByDescending(w => w.GeldigVanaf)
+                .Select(w => (int?)w.WeekMinuten)
+                .FirstOrDefault());
 
     public async Task<IReadOnlyList<KlantItem>> LijstAsync(bool inclusiefGearchiveerd = false)
     {
@@ -27,7 +42,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
         return await db.Klanten
             .Where(k => inclusiefGearchiveerd || !k.Gearchiveerd)
             .OrderBy(k => k.Naam)
-            .Select(NaarItem)
+            .Select(NaarItem(Vandaag))
             .ToListAsync();
     }
 
@@ -46,7 +61,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
     public async Task<KlantItem?> OphalenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Klanten.Where(k => k.Id == id).Select(NaarItem).SingleOrDefaultAsync();
+        return await db.Klanten.Where(k => k.Id == id).Select(NaarItem(Vandaag)).SingleOrDefaultAsync();
     }
 
     public async Task<Resultaat<int>> AanmakenAsync(KlantInvoer invoer)
@@ -92,11 +107,15 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
         if (klant is null)
             return Resultaat.Mislukt([KlantBestaatNiet]);
 
+        var fouten = new List<string>();
         var aantalProjecten = await db.Projecten.CountAsync(p => p.KlantId == id);
         if (aantalProjecten > 0)
-            return Resultaat.Mislukt([
-                $"Deze klant heeft nog {aantalProjecten} project(en) en kan niet verwijderd worden. Archiveer de klant in de plaats."
-            ]);
+            fouten.Add($"Deze klant heeft nog {aantalProjecten} project(en) en kan niet verwijderd worden. Archiveer de klant in de plaats.");
+        var aantalRegelingen = await db.Weekregelingen.CountAsync(w => w.KlantId == id);
+        if (aantalRegelingen > 0)
+            fouten.Add($"Deze klant heeft nog {aantalRegelingen} weekregeling(en) en kan niet verwijderd worden. Archiveer de klant in de plaats.");
+        if (fouten.Count > 0)
+            return Resultaat.Mislukt(fouten);
 
         db.Klanten.Remove(klant);
         await db.SaveChangesAsync();
@@ -186,6 +205,79 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
             fouten.Add($"De projectnaam mag maximaal {KlantRegels.MaxProjectNaamLengte} tekens lang zijn.");
         else if (await db.Projecten.AnyAsync(p => p.KlantId == klantId && p.Naam == naam && p.Id != bestaandeId))
             fouten.Add($"Deze klant heeft al een project '{naam}'.");
+        return fouten;
+    }
+
+    public async Task<IReadOnlyList<WeekregelingItem>> WeekregelingenAsync(int klantId)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        var regelingen = await db.Weekregelingen
+            .Where(w => w.KlantId == klantId)
+            .OrderBy(w => w.GeldigVanaf)
+            .ToListAsync();
+        return regelingen
+            .Select(w => new WeekregelingItem(w.Id, w.KlantId, w.GeldigVanaf, w.WeekMinuten, TePresterenBerekening.DagMinuten(w.WeekMinuten)))
+            .ToList();
+    }
+
+    /// <param name="weekuren">Uren per week als decimaal getal (bv. 37,5); bewaard in hele minuten.</param>
+    public async Task<Resultaat<int>> WeekregelingToevoegenAsync(int klantId, DateOnly geldigVanaf, decimal weekuren)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        if (!await db.Klanten.AnyAsync(k => k.Id == klantId))
+            return Resultaat<int>.Mislukt([KlantBestaatNiet]);
+
+        var fouten = await ValideerWeekregelingAsync(db, klantId, geldigVanaf, weekuren, bestaandeId: null);
+        if (fouten.Count > 0)
+            return Resultaat<int>.Mislukt(fouten);
+
+        var regeling = new Weekregeling { KlantId = klantId, GeldigVanaf = geldigVanaf, WeekMinuten = NaarMinuten(weekuren) };
+        db.Weekregelingen.Add(regeling);
+        if (await OpslaanAsync(db, WeekregelingNietOpgeslagen) is { } fout)
+            return Resultaat<int>.Mislukt([fout]);
+        return Resultaat<int>.Ok(regeling.Id);
+    }
+
+    public async Task<Resultaat> WeekregelingAanpassenAsync(int id, DateOnly geldigVanaf, decimal weekuren)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        var regeling = await db.Weekregelingen.FindAsync(id);
+        if (regeling is null)
+            return Resultaat.Mislukt([WeekregelingBestaatNiet]);
+
+        var fouten = await ValideerWeekregelingAsync(db, regeling.KlantId, geldigVanaf, weekuren, bestaandeId: id);
+        if (fouten.Count > 0)
+            return Resultaat.Mislukt(fouten);
+
+        regeling.GeldigVanaf = geldigVanaf;
+        regeling.WeekMinuten = NaarMinuten(weekuren);
+        if (await OpslaanAsync(db, WeekregelingNietOpgeslagen) is { } fout)
+            return Resultaat.Mislukt([fout]);
+        return Resultaat.Ok();
+    }
+
+    public async Task<Resultaat> WeekregelingVerwijderenAsync(int id)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        var regeling = await db.Weekregelingen.FindAsync(id);
+        if (regeling is null)
+            return Resultaat.Mislukt([WeekregelingBestaatNiet]);
+
+        db.Weekregelingen.Remove(regeling);
+        await db.SaveChangesAsync();
+        return Resultaat.Ok();
+    }
+
+    private static int NaarMinuten(decimal weekuren) => (int)Math.Round(weekuren * 60, MidpointRounding.AwayFromZero);
+
+    private static async Task<List<string>> ValideerWeekregelingAsync(
+        TimesheetDbContext db, int klantId, DateOnly geldigVanaf, decimal weekuren, int? bestaandeId)
+    {
+        var fouten = new List<string>();
+        if (weekuren < 0 || weekuren > KlantRegels.MaxWeekuren)
+            fouten.Add($"De weekuren moeten tussen 0 en {KlantRegels.MaxWeekuren} liggen.");
+        if (await db.Weekregelingen.AnyAsync(w => w.KlantId == klantId && w.GeldigVanaf == geldigVanaf && w.Id != bestaandeId))
+            fouten.Add($"Er bestaat al een weekregeling vanaf {geldigVanaf.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}.");
         return fouten;
     }
 

@@ -1,6 +1,93 @@
 @page "/"
+@page "/jaar/{Jaar:int}"
+@using System.Globalization
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Weergave
+@inject JaaroverzichtDienst JaaroverzichtDienst
+@inject TimeProvider Klok
 
-<PageTitle>Jaaroverzicht</PageTitle>
+<PageTitle>Jaaroverzicht @_jaar</PageTitle>
 
-<h1>Jaaroverzicht</h1>
-<p>Het jaaroverzicht volgt in een volgende stap.</p>
+<h1 class="visueel-verborgen">Jaaroverzicht</h1>
+
+<nav class="jaarnavigatie" aria-label="Jaarnavigatie">
+    <a href="jaar/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    <span class="actief-jaar">@_jaar</span>
+    <a href="jaar/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+</nav>
+
+@if (_overzicht is null)
+{
+    <p>Laden…</p>
+}
+else if (!_overzicht.HeeftKlanten)
+{
+    <p class="lege-toestand">
+        Er zijn nog geen klanten. Maak eerst een klant aan onder
+        <a href="instellingen/klanten">Instellingen → Klanten</a>.
+    </p>
+}
+else
+{
+    <div class="jaar-scroll">
+        <div class="jaarraster">
+            @foreach (var maand in _overzicht.Maanden)
+            {
+                <section class="maand" data-maand="@maand.Maand">
+                    <h2>@Cultuur.DateTimeFormat.GetMonthName(maand.Maand)</h2>
+                    <ol class="dagen">
+                        @foreach (var dag in maand.Dagen)
+                        {
+                            <li class="@DagKlassen(dag)" data-datum="@dag.Datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+                                <span class="dagnummer">@dag.Datum.Day</span>
+                                <span class="weekdag">@Weekdag(dag.Datum)</span>
+                                <span class="regels">
+                                    @foreach (var regel in dag.Klanten)
+                                    {
+                                        var klant = _overzicht.Klanten[regel.KlantId];
+                                        <span class="regel" data-klant="@klant.Code">
+                                            <span class="klantcode" style="color: @klant.Kleur">@klant.Code</span>
+                                            @Tijdsweergave.UurMinuten(regel.Gepresteerd)/@Tijdsweergave.UurMinuten(regel.TePresteren)
+                                        </span>
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ol>
+                    <footer class="maandtotaal">
+                        @foreach (var totaal in maand.Totalen)
+                        {
+                            var klant = _overzicht.Klanten[totaal.KlantId];
+                            <span class="regel" data-klant="@klant.Code">
+                                <span class="klantcode" style="color: @klant.Kleur">@klant.Code</span>
+                                @Tijdsweergave.UurMinuten(totaal.Gepresteerd)/@Tijdsweergave.UurMinuten(totaal.TePresteren)
+                            </span>
+                        }
+                    </footer>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo Cultuur = CultureInfo.GetCultureInfo("nl-BE");
+
+    [Parameter]
+    public int? Jaar { get; set; }
+
+    private int _jaar;
+    private Timesheet.Core.Diensten.Jaaroverzicht? _overzicht;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jaar = Jaar ?? Klok.GetLocalNow().Year;
+        _overzicht = null;
+        _overzicht = await JaaroverzichtDienst.BerekenAsync(_jaar);
+    }
+
+    private static string Weekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
+
+    private static string DagKlassen(DagOverzicht dag) =>
+        string.Join(' ', new[] { "dag", dag.IsWeekend ? "weekend" : null, dag.IsVandaag ? "vandaag" : null }.Where(k => k is not null));
+}

@@ -1,7 +1,9 @@
 @page "/instellingen/klanten/{Id:int}"
 @using Timesheet.Core.Diensten
 @using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
 @inject KlantDienst KlantDienst
+@inject TimeProvider Klok
 @inject NavigationManager Navigatie
 
 <PageTitle>Klant</PageTitle>
@@ -58,6 +60,62 @@ else
             }
         </div>
         <Foutenlijst Fouten="_klantFouten" />
+    </section>
+
+    <section class="formulier">
+        <h2>Weekregelingen</h2>
+        <label>
+            Geldig vanaf
+            <input type="date" @bind="_regelingVanaf" />
+        </label>
+        <label>
+            Weekuren
+            <input type="number" step="0.25" min="0" max="@KlantRegels.MaxWeekuren" @bind="_regelingUren" class="uren-invoer" />
+        </label>
+        <div class="acties">
+            <button @onclick="RegelingOpslaanAsync">@(_regelingBewerkId is null ? "Regeling toevoegen" : "Regeling opslaan")</button>
+            @if (_regelingBewerkId is not null)
+            {
+                <button class="secundair" @onclick="RegelingFormulierLeegmaken">Annuleren</button>
+            }
+        </div>
+        <Foutenlijst Fouten="_regelingFouten" />
+
+        @if (_regelingen.Count == 0)
+        {
+            <p class="volle-breedte">Deze klant heeft nog geen weekregeling; er zijn dus geen te presteren uren.</p>
+        }
+        else
+        {
+            <table class="lijst volle-breedte weekregelingen">
+                <thead>
+                    <tr><th>Geldig vanaf</th><th>Weekuren</th><th>Per dag</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var regeling in _regelingen)
+                    {
+                        <tr>
+                            <td>@regeling.GeldigVanaf.ToString("dd/MM/yyyy")</td>
+                            <td>@Tijdsweergave.Weekuren(regeling.WeekMinuten)</td>
+                            <td>@Tijdsweergave.UurMinuten(regeling.DagMinuten)/dag</td>
+                            <td class="rij-acties">
+                                @if (_regelingVerwijderId == regeling.Id)
+                                {
+                                    <span class="bevestiging">Verwijderen?</span>
+                                    <button class="gevaar" @onclick="() => RegelingVerwijderenAsync(regeling.Id)">Ja</button>
+                                    <button class="secundair" @onclick="() => _regelingVerwijderId = null">Nee</button>
+                                }
+                                else
+                                {
+                                    <button class="secundair" @onclick="() => RegelingBewerken(regeling)">Aanpassen</button>
+                                    <button class="secundair" @onclick="() => _regelingVerwijderId = regeling.Id">Verwijderen</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
     </section>
 
     <section class="formulier">
@@ -139,6 +197,13 @@ else
     private bool _bevestigVerwijderen;
     private IReadOnlyList<string> _klantFouten = [];
 
+    private IReadOnlyList<WeekregelingItem> _regelingen = [];
+    private int? _regelingBewerkId;
+    private DateOnly _regelingVanaf;
+    private decimal _regelingUren;
+    private int? _regelingVerwijderId;
+    private IReadOnlyList<string> _regelingFouten = [];
+
     private IReadOnlyList<ProjectItem> _projecten = [];
     private bool _toonGearchiveerdeProjecten;
     private string _nieuwProject = "";
@@ -150,8 +215,50 @@ else
     protected override async Task OnParametersSetAsync()
     {
         await KlantLadenAsync();
+        await RegelingenLadenAsync();
+        RegelingFormulierLeegmaken();
         await ProjectenLadenAsync();
         _geladen = true;
+    }
+
+    private async Task RegelingenLadenAsync() => _regelingen = await KlantDienst.WeekregelingenAsync(Id);
+
+    private void RegelingFormulierLeegmaken()
+    {
+        _regelingBewerkId = null;
+        _regelingVanaf = DateOnly.FromDateTime(Klok.GetLocalNow().DateTime);
+        _regelingUren = 0;
+        _regelingFouten = [];
+    }
+
+    private void RegelingBewerken(WeekregelingItem regeling)
+    {
+        _regelingBewerkId = regeling.Id;
+        _regelingVanaf = regeling.GeldigVanaf;
+        _regelingUren = Tijdsweergave.NaarWeekuren(regeling.WeekMinuten);
+        _regelingFouten = [];
+    }
+
+    private async Task RegelingOpslaanAsync()
+    {
+        Resultaat resultaat = _regelingBewerkId is { } id
+            ? await KlantDienst.WeekregelingAanpassenAsync(id, _regelingVanaf, _regelingUren)
+            : await KlantDienst.WeekregelingToevoegenAsync(Id, _regelingVanaf, _regelingUren);
+        if (!resultaat.Geslaagd)
+        {
+            _regelingFouten = resultaat.Fouten;
+            return;
+        }
+        RegelingFormulierLeegmaken();
+        await RegelingenLadenAsync();
+    }
+
+    private async Task RegelingVerwijderenAsync(int id)
+    {
+        _regelingVerwijderId = null;
+        var resultaat = await KlantDienst.WeekregelingVerwijderenAsync(id);
+        _regelingFouten = resultaat.Fouten;
+        await RegelingenLadenAsync();
     }
 
     private async Task KlantLadenAsync()

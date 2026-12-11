@@ -7,7 +7,7 @@ public sealed class KlantenTests : IDisposable
     private readonly TestDatabank _db = new();
     private readonly KlantDienst _klanten;
 
-    public KlantenTests() => _klanten = new KlantDienst(_db);
+    public KlantenTests() => _klanten = new KlantDienst(_db, TimeProvider.System);
 
     public void Dispose() => _db.Dispose();
 
@@ -45,7 +45,7 @@ public sealed class KlantenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var klant = await _klanten.OphalenAsync(id);
         Assert.NotNull(klant);
-        Assert.Equal(new KlantItem(id, "Acme NV", "AC", "#2ca02c", Gearchiveerd: false), klant);
+        Assert.Equal(new KlantItem(id, "Acme NV", "AC", "#2ca02c", Gearchiveerd: false, HuidigeWeekMinuten: null), klant);
     }
 
     [Fact]
