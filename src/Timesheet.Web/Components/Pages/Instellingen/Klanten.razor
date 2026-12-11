@@ -1,5 +1,6 @@
 @page "/instellingen/klanten"
 @using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
 @inject KlantDienst KlantDienst
 
 <PageTitle>Klanten</PageTitle>
@@ -11,11 +12,11 @@
 
     <label>
         Naam
-        <input @bind="_naam" maxlength="100" />
+        <input @bind="_naam" maxlength="@KlantRegels.MaxNaamLengte" />
     </label>
     <label>
-        Code
-        <input @bind="_code" maxlength="4" class="code-invoer" />
+        Klantcode
+        <input @bind="_code" maxlength="@KlantRegels.MaxCodeLengte" class="code-invoer" />
     </label>
     <label>
         Kleur
@@ -53,7 +54,7 @@ else
 {
     <table class="lijst">
         <thead>
-            <tr><th>Code</th><th>Naam</th><th>Kleur</th><th></th></tr>
+            <tr><th>Klantcode</th><th>Naam</th><th>Kleur</th><th></th></tr>
         </thead>
         <tbody>
             @foreach (var klant in _klanten)
@@ -70,13 +71,11 @@ else
 }
 
 @code {
-    private const string StandaardKleur = "#1f77b4";
-
     private IReadOnlyList<KlantItem>? _klanten;
     private int? _bewerkId;
     private string _naam = "";
     private string _code = "";
-    private string _kleur = StandaardKleur;
+    private string _kleur = KlantRegels.StandaardKleur;
     private IReadOnlyList<string> _fouten = [];
 
     protected override async Task OnInitializedAsync() => await LadenAsync();
@@ -97,7 +96,7 @@ else
         _bewerkId = null;
         _naam = "";
         _code = "";
-        _kleur = StandaardKleur;
+        _kleur = KlantRegels.StandaardKleur;
         _fouten = [];
     }
 

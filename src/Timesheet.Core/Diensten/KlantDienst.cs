@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
@@ -10,6 +11,21 @@ public record KlantItem(int Id, string Naam, string Code, string Kleur);
 
 public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
 {
+    private static readonly Expression<Func<Klant, KlantItem>> NaarItem =
+        k => new KlantItem(k.Id, k.Naam, k.Code, k.Kleur);
+
+    public async Task<IReadOnlyList<KlantItem>> LijstAsync()
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        return await db.Klanten.OrderBy(k => k.Naam).Select(NaarItem).ToListAsync();
+    }
+
+    public async Task<KlantItem?> OphalenAsync(int id)
+    {
+        await using var db = await contextFactory.CreateDbContextAsync();
+        return await db.Klanten.Where(k => k.Id == id).Select(NaarItem).SingleOrDefaultAsync();
+    }
+
     public async Task<Resultaat<int>> AanmakenAsync(KlantInvoer invoer)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
@@ -20,7 +36,8 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
 
         var klant = new Klant { Naam = genormaliseerd.Naam, Code = genormaliseerd.Code, Kleur = genormaliseerd.Kleur };
         db.Klanten.Add(klant);
-        await db.SaveChangesAsync();
+        if (await OpslaanAsync(db) is { } fout)
+            return Resultaat<int>.Mislukt([fout]);
         return Resultaat<int>.Ok(klant.Id);
     }
 
@@ -39,17 +56,26 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
         klant.Naam = genormaliseerd.Naam;
         klant.Code = genormaliseerd.Code;
         klant.Kleur = genormaliseerd.Kleur;
-        await db.SaveChangesAsync();
+        if (await OpslaanAsync(db) is { } fout)
+            return Resultaat.Mislukt([fout]);
         return Resultaat.Ok();
     }
 
-    public async Task<KlantItem?> OphalenAsync(int id)
+    /// <summary>
+    /// Slaat op; een botsing op een unieke index (bv. door een gelijktijdige wijziging na de validatie)
+    /// wordt een Nederlandstalige foutmelding in plaats van een exception.
+    /// </summary>
+    private static async Task<string?> OpslaanAsync(TimesheetDbContext db)
     {
-        await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Klanten
-            .Where(k => k.Id == id)
-            .Select(k => new KlantItem(k.Id, k.Naam, k.Code, k.Kleur))
-            .SingleOrDefaultAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+            return null;
+        }
+        catch (DbUpdateException)
+        {
+            return "De klant kon niet opgeslagen worden: naam of code is intussen al in gebruik.";
+        }
     }
 
     private static KlantInvoer Normaliseer(KlantInvoer invoer) => new(
@@ -67,9 +93,9 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
             fouten.Add($"De naam mag maximaal {KlantRegels.MaxNaamLengte} tekens lang zijn.");
 
         if (invoer.Code.Length == 0)
-            fouten.Add("De code is verplicht.");
+            fouten.Add("De klantcode is verplicht.");
         else if (invoer.Code.Length > KlantRegels.MaxCodeLengte)
-            fouten.Add($"De code mag maximaal {KlantRegels.MaxCodeLengte} tekens lang zijn.");
+            fouten.Add($"De klantcode mag maximaal {KlantRegels.MaxCodeLengte} tekens lang zijn.");
 
         if (!KlantRegels.IsGeldigeKleur(invoer.Kleur))
             fouten.Add("De kleur moet een hexadecimale kleur zijn, bv. #1f77b4.");
@@ -80,17 +106,8 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
         if (await db.Klanten.AnyAsync(k => k.Naam == invoer.Naam && k.Id != bestaandeId))
             fouten.Add($"Er bestaat al een klant met naam '{invoer.Naam}'.");
         if (await db.Klanten.AnyAsync(k => k.Code == invoer.Code && k.Id != bestaandeId))
-            fouten.Add($"Er bestaat al een klant met code '{invoer.Code}'.");
+            fouten.Add($"Er bestaat al een klant met klantcode '{invoer.Code}'.");
 
         return fouten;
-    }
-
-    public async Task<IReadOnlyList<KlantItem>> LijstAsync()
-    {
-        await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Klanten
-            .OrderBy(k => k.Naam)
-            .Select(k => new KlantItem(k.Id, k.Naam, k.Code, k.Kleur))
-            .ToListAsync();
     }
 }

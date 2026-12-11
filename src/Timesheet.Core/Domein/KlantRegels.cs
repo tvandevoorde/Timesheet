@@ -7,6 +7,11 @@ public static partial class KlantRegels
     public const int MaxNaamLengte = 100;
     public const int MaxCodeLengte = 4;
 
+    /// <summary>Lengte van een hexadecimale kleur in de vorm #rrggbb.</summary>
+    public const int KleurLengte = 7;
+
+    public const string StandaardKleur = "#1f77b4";
+
     public static bool IsGeldigeKleur(string kleur) => KleurPatroon().IsMatch(kleur);
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]

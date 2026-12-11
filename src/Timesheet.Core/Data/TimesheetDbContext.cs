@@ -14,7 +14,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             klant.ToTable("Klanten");
             klant.Property(k => k.Naam).HasMaxLength(KlantRegels.MaxNaamLengte).UseCollation("NOCASE");
             klant.Property(k => k.Code).HasMaxLength(KlantRegels.MaxCodeLengte).UseCollation("NOCASE");
-            klant.Property(k => k.Kleur).HasMaxLength(7);
+            klant.Property(k => k.Kleur).HasMaxLength(KlantRegels.KleurLengte);
             klant.HasIndex(k => k.Naam).IsUnique();
             klant.HasIndex(k => k.Code).IsUnique();
         });
