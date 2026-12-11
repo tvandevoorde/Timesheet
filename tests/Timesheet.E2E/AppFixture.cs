@@ -7,7 +7,7 @@ namespace Timesheet.E2E;
 
 /// <summary>
 /// Start de echte Timesheet-webapp op een vrije poort met een lege, tijdelijke databank,
-/// en een headless Chromium via Playwright. Gedeeld door alle tests in de collectie.
+/// en een headless Chromium via Playwright. Eén instantie per testklasse (IClassFixture), zodat scenario's elkaars gegevens niet zien.
 /// </summary>
 public sealed class AppFixture : IAsyncLifetime
 {
@@ -51,6 +51,9 @@ public sealed class AppFixture : IAsyncLifetime
         var context = await Browser.NewContextAsync(new() { BaseURL = BasisUrl, Locale = "nl-BE" });
         return await context.NewPageAsync();
     }
+
+    public Task ScreenshotAsync(IPage pagina, string naam) =>
+        pagina.ScreenshotAsync(new() { Path = Path.Combine(ScreenshotMap, naam + ".png"), FullPage = true });
 
     /// <summary>Navigeert en wacht tot Blazor de pagina interactief gemaakt heeft.</summary>
     public static async Task OpenAsync(IPage pagina, string pad)
@@ -118,10 +121,4 @@ public sealed class AppFixture : IAsyncLifetime
             throw new InvalidOperationException("Kon de root van de oplossing (Timesheet.slnx) niet vinden.");
         return Path.Combine(map.FullName, "src", "Timesheet.Web");
     }
-}
-
-[CollectionDefinition(Naam)]
-public sealed class AppCollectie : ICollectionFixture<AppFixture>
-{
-    public const string Naam = "Timesheet-app";
 }

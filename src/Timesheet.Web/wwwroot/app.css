@@ -104,3 +104,21 @@ input { font: inherit; padding: 0.3rem 0.4rem; }
     border: 1px solid #d1d5db;
     border-radius: 2px;
 }
+
+button.gevaar { background: #b91c1c; border-color: #b91c1c; }
+.filter { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 0.75rem; }
+.formulier label.filter { flex-direction: row; margin: 0; }
+.volle-breedte { flex-basis: 100%; }
+.lijst tr.gearchiveerd td { color: #9ca3af; }
+.rij-acties { display: flex; gap: 0.4rem; align-items: center; }
+.bevestiging { display: inline-flex; gap: 0.4rem; align-items: center; color: #b91c1c; }
+.label-gearchiveerd {
+    font-size: 0.8rem;
+    font-weight: 400;
+    padding: 0.1rem 0.5rem;
+    margin-left: 0.5rem;
+    border-radius: 999px;
+    background: #e5e7eb;
+    color: #374151;
+    vertical-align: middle;
+}

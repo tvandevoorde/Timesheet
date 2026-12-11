@@ -1,0 +1,247 @@
+@page "/instellingen/klanten/{Id:int}"
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
+@inject KlantDienst KlantDienst
+@inject NavigationManager Navigatie
+
+<PageTitle>Klant</PageTitle>
+
+<p><a href="instellingen/klanten">← Alle klanten</a></p>
+
+@if (!_geladen)
+{
+    <p>Laden…</p>
+}
+else if (_klant is null)
+{
+    <h1>Klant niet gevonden</h1>
+    <p>Deze klant bestaat niet (meer).</p>
+}
+else
+{
+    <h1>
+        <span class="klantcode" style="color: @_klant.Kleur">@_klant.Code</span> @_klant.Naam
+        @if (_klant.Gearchiveerd)
+        {
+            <span class="label-gearchiveerd">Gearchiveerd</span>
+        }
+    </h1>
+
+    <section class="formulier">
+        <h2>Gegevens</h2>
+        <label>
+            Naam
+            <input @bind="_naam" maxlength="@KlantRegels.MaxNaamLengte" />
+        </label>
+        <label>
+            Klantcode
+            <input @bind="_code" maxlength="@KlantRegels.MaxCodeLengte" class="code-invoer" />
+        </label>
+        <label>
+            Kleur
+            <input type="color" @bind="_kleur" />
+        </label>
+        <div class="acties">
+            <button @onclick="OpslaanAsync">Opslaan</button>
+            <button class="secundair" @onclick="ArchiverenAsync">@(_klant.Gearchiveerd ? "Terugzetten" : "Archiveren")</button>
+            @if (_bevestigVerwijderen)
+            {
+                <span class="bevestiging">
+                    Klant definitief verwijderen?
+                    <button class="gevaar" @onclick="VerwijderenAsync">Ja, verwijderen</button>
+                    <button class="secundair" @onclick="() => _bevestigVerwijderen = false">Nee</button>
+                </span>
+            }
+            else
+            {
+                <button class="secundair" @onclick="() => _bevestigVerwijderen = true">Verwijderen</button>
+            }
+        </div>
+        <Foutenlijst Fouten="_klantFouten" />
+    </section>
+
+    <section class="formulier">
+        <h2>Projecten</h2>
+        <label>
+            Nieuw project
+            <input @bind="_nieuwProject" maxlength="@KlantRegels.MaxProjectNaamLengte" />
+        </label>
+        <div class="acties">
+            <button @onclick="ProjectToevoegenAsync">Toevoegen</button>
+        </div>
+        <label class="filter">
+            <input type="checkbox" checked="@_toonGearchiveerdeProjecten" @onchange="ProjectFilterGewijzigdAsync" />
+            Toon gearchiveerde
+        </label>
+        <Foutenlijst Fouten="_projectFouten" />
+
+        @if (_projecten.Count == 0)
+        {
+            <p class="volle-breedte">Deze klant heeft nog geen projecten.</p>
+        }
+        else
+        {
+            <table class="lijst volle-breedte projecten">
+                <thead>
+                    <tr><th>Project</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var project in _projecten)
+                    {
+                        <tr class="@(project.Gearchiveerd ? "gearchiveerd" : null)">
+                            <td>
+                                @if (_hernoemId == project.Id)
+                                {
+                                    <input @bind="_hernoemNaam" maxlength="@KlantRegels.MaxProjectNaamLengte" aria-label="Nieuwe projectnaam" />
+                                }
+                                else
+                                {
+                                    @project.Naam
+                                }
+                            </td>
+                            <td>@(project.Gearchiveerd ? "Gearchiveerd" : "Actief")</td>
+                            <td class="rij-acties">
+                                @if (_hernoemId == project.Id)
+                                {
+                                    <button @onclick="HernoemenAsync">Opslaan</button>
+                                    <button class="secundair" @onclick="() => _hernoemId = null">Annuleren</button>
+                                }
+                                else if (_verwijderId == project.Id)
+                                {
+                                    <span class="bevestiging">Verwijderen?</span>
+                                    <button class="gevaar" @onclick="() => ProjectVerwijderenAsync(project.Id)">Ja</button>
+                                    <button class="secundair" @onclick="() => _verwijderId = null">Nee</button>
+                                }
+                                else
+                                {
+                                    <button class="secundair" @onclick="() => StartHernoemen(project)">Hernoemen</button>
+                                    <button class="secundair" @onclick="() => ProjectArchiverenAsync(project)">@(project.Gearchiveerd ? "Terugzetten" : "Archiveren")</button>
+                                    <button class="secundair" @onclick="() => _verwijderId = project.Id">Verwijderen</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private bool _geladen;
+    private KlantItem? _klant;
+    private string _naam = "";
+    private string _code = "";
+    private string _kleur = KlantRegels.StandaardKleur;
+    private bool _bevestigVerwijderen;
+    private IReadOnlyList<string> _klantFouten = [];
+
+    private IReadOnlyList<ProjectItem> _projecten = [];
+    private bool _toonGearchiveerdeProjecten;
+    private string _nieuwProject = "";
+    private int? _hernoemId;
+    private string _hernoemNaam = "";
+    private int? _verwijderId;
+    private IReadOnlyList<string> _projectFouten = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await KlantLadenAsync();
+        await ProjectenLadenAsync();
+        _geladen = true;
+    }
+
+    private async Task KlantLadenAsync()
+    {
+        _klant = await KlantDienst.OphalenAsync(Id);
+        if (_klant is not null)
+        {
+            _naam = _klant.Naam;
+            _code = _klant.Code;
+            _kleur = _klant.Kleur;
+        }
+    }
+
+    private async Task ProjectenLadenAsync() =>
+        _projecten = await KlantDienst.ProjectenAsync(Id, _toonGearchiveerdeProjecten);
+
+    private async Task OpslaanAsync()
+    {
+        var resultaat = await KlantDienst.AanpassenAsync(Id, new KlantInvoer(_naam, _code, _kleur));
+        _klantFouten = resultaat.Fouten;
+        if (resultaat.Geslaagd)
+            await KlantLadenAsync();
+    }
+
+    private async Task ArchiverenAsync()
+    {
+        var resultaat = await KlantDienst.ArchiverenAsync(Id, !_klant!.Gearchiveerd);
+        _klantFouten = resultaat.Fouten;
+        await KlantLadenAsync();
+    }
+
+    private async Task VerwijderenAsync()
+    {
+        _bevestigVerwijderen = false;
+        var resultaat = await KlantDienst.VerwijderenAsync(Id);
+        if (resultaat.Geslaagd)
+        {
+            Navigatie.NavigateTo("instellingen/klanten");
+            return;
+        }
+        _klantFouten = resultaat.Fouten;
+    }
+
+    private async Task ProjectFilterGewijzigdAsync(ChangeEventArgs e)
+    {
+        _toonGearchiveerdeProjecten = e.Value is true;
+        await ProjectenLadenAsync();
+    }
+
+    private async Task ProjectToevoegenAsync()
+    {
+        var resultaat = await KlantDienst.ProjectToevoegenAsync(Id, _nieuwProject);
+        _projectFouten = resultaat.Fouten;
+        if (resultaat.Geslaagd)
+        {
+            _nieuwProject = "";
+            await ProjectenLadenAsync();
+        }
+    }
+
+    private void StartHernoemen(ProjectItem project)
+    {
+        _hernoemId = project.Id;
+        _hernoemNaam = project.Naam;
+        _projectFouten = [];
+    }
+
+    private async Task HernoemenAsync()
+    {
+        var resultaat = await KlantDienst.ProjectHernoemenAsync(_hernoemId!.Value, _hernoemNaam);
+        _projectFouten = resultaat.Fouten;
+        if (resultaat.Geslaagd)
+        {
+            _hernoemId = null;
+            await ProjectenLadenAsync();
+        }
+    }
+
+    private async Task ProjectArchiverenAsync(ProjectItem project)
+    {
+        var resultaat = await KlantDienst.ProjectArchiverenAsync(project.Id, !project.Gearchiveerd);
+        _projectFouten = resultaat.Fouten;
+        await ProjectenLadenAsync();
+    }
+
+    private async Task ProjectVerwijderenAsync(int projectId)
+    {
+        _verwijderId = null;
+        var resultaat = await KlantDienst.ProjectVerwijderenAsync(projectId);
+        _projectFouten = resultaat.Fouten;
+        await ProjectenLadenAsync();
+    }
+}

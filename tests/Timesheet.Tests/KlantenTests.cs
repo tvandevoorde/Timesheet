@@ -45,7 +45,33 @@ public sealed class KlantenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var klant = await _klanten.OphalenAsync(id);
         Assert.NotNull(klant);
-        Assert.Equal(new KlantItem(id, "Acme NV", "AC", "#2ca02c"), klant);
+        Assert.Equal(new KlantItem(id, "Acme NV", "AC", "#2ca02c", Gearchiveerd: false), klant);
+    }
+
+    [Fact]
+    public async Task Gearchiveerde_klant_verschijnt_alleen_met_filter()
+    {
+        var acme = (await _klanten.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await _klanten.AanmakenAsync(new KlantInvoer("Beta", "BE", "#ff7f0e"));
+
+        var resultaat = await _klanten.ArchiverenAsync(acme, gearchiveerd: true);
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        Assert.Equal(["Beta"], (await _klanten.LijstAsync()).Select(k => k.Naam));
+        var alle = await _klanten.LijstAsync(inclusiefGearchiveerd: true);
+        Assert.Equal(["Acme", "Beta"], alle.Select(k => k.Naam));
+        Assert.True(alle.Single(k => k.Id == acme).Gearchiveerd);
+    }
+
+    [Fact]
+    public async Task Gearchiveerde_klant_kan_terug_actief_gemaakt_worden()
+    {
+        var acme = (await _klanten.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await _klanten.ArchiverenAsync(acme, gearchiveerd: true);
+
+        await _klanten.ArchiverenAsync(acme, gearchiveerd: false);
+
+        Assert.False(Assert.Single(await _klanten.LijstAsync()).Gearchiveerd);
     }
 
     [Fact]

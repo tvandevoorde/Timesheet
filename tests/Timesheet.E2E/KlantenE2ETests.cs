@@ -3,8 +3,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Timesheet.E2E;
 
-[Collection(AppCollectie.Naam)]
-public sealed class KlantenE2ETests(AppFixture app)
+public sealed class KlantenE2ETests(AppFixture app) : IClassFixture<AppFixture>
 {
     [Theory]
     [InlineData("Jaaroverzicht", "Jaaroverzicht")]
@@ -24,7 +23,7 @@ public sealed class KlantenE2ETests(AppFixture app)
     }
 
     [Fact]
-    public async Task Klant_aanmaken_aanpassen_en_fouten_tonen()
+    public async Task Klant_aanmaken_aanpassen_archiveren_en_verwijderen()
     {
         var pagina = await app.NieuwePaginaAsync();
         await AppFixture.OpenAsync(pagina, "/instellingen/klanten");
@@ -35,41 +34,45 @@ public sealed class KlantenE2ETests(AppFixture app)
         await Expect(pagina.GetByText("Er zijn nog geen klanten.")).ToBeVisibleAsync();
 
         // Aanmaken: code wordt in hoofdletters bewaard en in de klantkleur getoond
-        await VulInAsync(pagina, "Acme", "ac", "#2ca02c");
+        await VulKlantInAsync(pagina, "Acme", "ac", "#2ca02c");
         await Expect(rijen).ToHaveCountAsync(1);
         await Expect(rijen.First).ToContainTextAsync("Acme");
         await Expect(rijen.First.Locator(".klantcode")).ToHaveTextAsync("AC");
         await Expect(rijen.First.Locator(".klantcode")).ToHaveCSSAsync("color", "rgb(44, 160, 44)");
-        await pagina.ScreenshotAsync(new() { Path = Path.Combine(app.ScreenshotMap, "1-klant-aangemaakt.png"), FullPage = true });
+        await app.ScreenshotAsync(pagina, "klant-1-aangemaakt");
 
-        // Dubbele klantcode: Nederlandstalige fout, nog altijd één klant
-        await VulInAsync(pagina, "Accent", "AC", "#ff7f0e");
+        // Dubbele klantcode en lege naam: Nederlandstalige fouten, nog altijd één klant
+        await VulKlantInAsync(pagina, "Accent", "AC", "#ff7f0e");
         await Expect(fouten).ToContainTextAsync("Er bestaat al een klant met klantcode 'AC'.");
-        await Expect(rijen).ToHaveCountAsync(1);
-        await pagina.ScreenshotAsync(new() { Path = Path.Combine(app.ScreenshotMap, "2-dubbele-code.png"), FullPage = true });
-
-        // Lege naam
-        await VulInAsync(pagina, "", "BE", "#ff7f0e");
+        await VulKlantInAsync(pagina, "", "BE", "#ff7f0e");
         await Expect(fouten).ToContainTextAsync("De naam is verplicht.");
         await Expect(rijen).ToHaveCountAsync(1);
 
-        // Aanpassen: formulier wordt gevuld, nieuwe gegevens verschijnen in de lijst
-        await rijen.First.GetByRole(AriaRole.Button, new() { Name = "Aanpassen" }).ClickAsync();
-        await Expect(pagina.GetByRole(AriaRole.Heading, new() { Name = "Klant aanpassen" })).ToBeVisibleAsync();
+        // Aanpassen op de detailpagina
+        await pagina.GetByRole(AriaRole.Link, new() { Name = "Acme" }).ClickAsync();
         await Expect(pagina.GetByLabel("Naam")).ToHaveValueAsync("Acme");
-        await VulInAsync(pagina, "Acme NV", "ACM", "#d62728");
-        await Expect(pagina.GetByRole(AriaRole.Heading, new() { Name = "Nieuwe klant" })).ToBeVisibleAsync();
-        await Expect(rijen).ToHaveCountAsync(1);
-        await Expect(rijen.First).ToContainTextAsync("Acme NV");
-        await Expect(rijen.First.Locator(".klantcode")).ToHaveTextAsync("ACM");
+        await VulKlantInAsync(pagina, "Acme NV", "ACM", "#d62728");
+        await Expect(pagina.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToContainTextAsync("Acme NV");
 
-        // Blijft bewaard na herladen (databank, niet alleen schermtoestand)
+        // Archiveren: verdwijnt uit de standaardlijst, verschijnt met filter
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Archiveren" }).ClickAsync();
+        await Expect(pagina.Locator(".label-gearchiveerd")).ToBeVisibleAsync();
         await AppFixture.OpenAsync(pagina, "/instellingen/klanten");
-        await Expect(rijen.First).ToContainTextAsync("Acme NV");
-        await pagina.ScreenshotAsync(new() { Path = Path.Combine(app.ScreenshotMap, "3-klant-aangepast.png"), FullPage = true });
+        await Expect(rijen).ToHaveCountAsync(0);
+        await pagina.GetByLabel("Toon gearchiveerde").CheckAsync();
+        await Expect(rijen).ToHaveCountAsync(1);
+        await Expect(rijen.First).ToContainTextAsync("Gearchiveerd");
+        await app.ScreenshotAsync(pagina, "klant-2-gearchiveerd");
+
+        // Verwijderen (zonder projecten) na bevestiging
+        await pagina.GetByRole(AriaRole.Link, new() { Name = "Acme NV" }).ClickAsync();
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Verwijderen" }).ClickAsync();
+        await pagina.GetByRole(AriaRole.Button, new() { Name = "Ja, verwijderen" }).ClickAsync();
+        await Expect(pagina).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/instellingen/klanten$"));
+        await Expect(pagina.GetByText("Er zijn nog geen klanten.")).ToBeVisibleAsync();
     }
 
-    private static async Task VulInAsync(IPage pagina, string naam, string code, string kleur)
+    internal static async Task VulKlantInAsync(IPage pagina, string naam, string code, string kleur)
     {
         await pagina.GetByLabel("Naam").FillAsync(naam);
         await pagina.GetByLabel("Klantcode").FillAsync(code);

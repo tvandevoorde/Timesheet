@@ -8,7 +8,7 @@
 <h1>Klanten</h1>
 
 <section class="formulier">
-    <h2>@(_bewerkId is null ? "Nieuwe klant" : "Klant aanpassen")</h2>
+    <h2>Nieuwe klant</h2>
 
     <label>
         Naam
@@ -24,23 +24,16 @@
     </label>
 
     <div class="acties">
-        <button @onclick="OpslaanAsync">Opslaan</button>
-        @if (_bewerkId is not null)
-        {
-            <button class="secundair" @onclick="Leegmaken">Annuleren</button>
-        }
+        <button @onclick="AanmakenAsync">Opslaan</button>
     </div>
 
-    @if (_fouten.Count > 0)
-    {
-        <ul class="fouten">
-            @foreach (var fout in _fouten)
-            {
-                <li>@fout</li>
-            }
-        </ul>
-    }
+    <Foutenlijst Fouten="_fouten" />
 </section>
+
+<label class="filter">
+    <input type="checkbox" checked="@_toonGearchiveerd" @onchange="FilterGewijzigdAsync" />
+    Toon gearchiveerde
+</label>
 
 @if (_klanten is null)
 {
@@ -54,16 +47,16 @@ else
 {
     <table class="lijst">
         <thead>
-            <tr><th>Klantcode</th><th>Naam</th><th>Kleur</th><th></th></tr>
+            <tr><th>Klantcode</th><th>Naam</th><th>Kleur</th><th>Status</th></tr>
         </thead>
         <tbody>
             @foreach (var klant in _klanten)
             {
-                <tr>
+                <tr class="@(klant.Gearchiveerd ? "gearchiveerd" : null)">
                     <td><span class="klantcode" style="color: @klant.Kleur">@klant.Code</span></td>
-                    <td>@klant.Naam</td>
+                    <td><a href="instellingen/klanten/@klant.Id">@klant.Naam</a></td>
                     <td><span class="kleurstaal" style="background: @klant.Kleur"></span> @klant.Kleur</td>
-                    <td><button class="secundair" @onclick="() => Bewerken(klant)">Aanpassen</button></td>
+                    <td>@(klant.Gearchiveerd ? "Gearchiveerd" : "Actief")</td>
                 </tr>
             }
         </tbody>
@@ -72,7 +65,7 @@ else
 
 @code {
     private IReadOnlyList<KlantItem>? _klanten;
-    private int? _bewerkId;
+    private bool _toonGearchiveerd;
     private string _naam = "";
     private string _code = "";
     private string _kleur = KlantRegels.StandaardKleur;
@@ -80,40 +73,27 @@ else
 
     protected override async Task OnInitializedAsync() => await LadenAsync();
 
-    private async Task LadenAsync() => _klanten = await KlantDienst.LijstAsync();
+    private async Task LadenAsync() => _klanten = await KlantDienst.LijstAsync(_toonGearchiveerd);
 
-    private void Bewerken(KlantItem klant)
+    private async Task FilterGewijzigdAsync(ChangeEventArgs e)
     {
-        _bewerkId = klant.Id;
-        _naam = klant.Naam;
-        _code = klant.Code;
-        _kleur = klant.Kleur;
-        _fouten = [];
+        _toonGearchiveerd = e.Value is true;
+        await LadenAsync();
     }
 
-    private void Leegmaken()
+    private async Task AanmakenAsync()
     {
-        _bewerkId = null;
-        _naam = "";
-        _code = "";
-        _kleur = KlantRegels.StandaardKleur;
-        _fouten = [];
-    }
-
-    private async Task OpslaanAsync()
-    {
-        var invoer = new KlantInvoer(_naam, _code, _kleur);
-        Resultaat resultaat = _bewerkId is { } id
-            ? await KlantDienst.AanpassenAsync(id, invoer)
-            : await KlantDienst.AanmakenAsync(invoer);
-
+        var resultaat = await KlantDienst.AanmakenAsync(new KlantInvoer(_naam, _code, _kleur));
         if (!resultaat.Geslaagd)
         {
             _fouten = resultaat.Fouten;
             return;
         }
 
-        Leegmaken();
+        _naam = "";
+        _code = "";
+        _kleur = KlantRegels.StandaardKleur;
+        _fouten = [];
         await LadenAsync();
     }
 }

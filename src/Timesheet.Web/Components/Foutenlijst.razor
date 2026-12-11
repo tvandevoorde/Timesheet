@@ -1,0 +1,14 @@
+@if (Fouten.Count > 0)
+{
+    <ul class="fouten">
+        @foreach (var fout in Fouten)
+        {
+            <li>@fout</li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Fouten { get; set; } = [];
+}

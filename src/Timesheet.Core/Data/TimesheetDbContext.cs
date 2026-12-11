@@ -6,6 +6,7 @@ namespace Timesheet.Core.Data;
 public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : DbContext(options)
 {
     public DbSet<Klant> Klanten => Set<Klant>();
+    public DbSet<Project> Projecten => Set<Project>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -17,6 +18,15 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             klant.Property(k => k.Kleur).HasMaxLength(KlantRegels.KleurLengte);
             klant.HasIndex(k => k.Naam).IsUnique();
             klant.HasIndex(k => k.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<Project>(project =>
+        {
+            project.ToTable("Projecten");
+            project.Property(p => p.Naam).HasMaxLength(KlantRegels.MaxProjectNaamLengte).UseCollation("NOCASE");
+            project.HasOne(p => p.Klant).WithMany(k => k.Projecten).HasForeignKey(p => p.KlantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            project.HasIndex(p => new { p.KlantId, p.Naam }).IsUnique();
         });
     }
 }

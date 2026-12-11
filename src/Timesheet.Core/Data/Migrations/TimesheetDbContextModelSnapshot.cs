@@ -14,7 +14,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211205552_Initieel";
+    public override string LastMigrationId => "20261211211049_ProjectenEnArchiveren";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,6 +32,9 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(4)
                     .HasColumnType("TEXT")
                     .UseCollation("NOCASE");
+
+                b.Property<bool>("Gearchiveerd")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("Kleur")
                     .IsRequired()
@@ -53,6 +56,48 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Klanten");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Project", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<bool>("Gearchiveerd")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("KlantId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Naam")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.HasKey("Id");
+
+                b.HasIndex("KlantId", "Naam")
+                    .IsUnique();
+
+                b.ToTable("Projecten");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Project", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Klant", "Klant")
+                    .WithMany("Projecten")
+                    .HasForeignKey("KlantId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Klant");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Klant", b =>
+            {
+                b.Navigation("Projecten");
             });
 #pragma warning restore 612, 618
     }
