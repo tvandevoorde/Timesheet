@@ -18,6 +18,7 @@ public static class TimesheetServiceCollectionExtensions
         services.AddScoped<KlantDienst>();
         services.AddScoped<JaaroverzichtDienst>();
         services.AddScoped<RegistratieDienst>();
+        services.AddScoped<FeestdagDienst>();
         return services;
     }
 }

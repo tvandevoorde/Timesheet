@@ -15,12 +15,44 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211213723_Registraties";
+    public override string LastMigrationId => "20261211215716_Feestdagen";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Feestdag", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("Datum")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Naam")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Datum")
+                    .IsUnique();
+
+                b.ToTable("Feestdagen");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.FeestdagJaar", b =>
+            {
+                b.Property<int>("Jaar")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Jaar");
+
+                b.ToTable("FeestdagJaren");
+            });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Klant", b =>
             {

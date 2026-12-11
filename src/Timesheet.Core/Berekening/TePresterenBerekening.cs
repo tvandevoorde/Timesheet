@@ -9,7 +9,8 @@ public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int Week
 public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
 
 /// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
-public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, IReadOnlyList<KlantDag> Klanten);
+/// <param name="Feestdag">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
+public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, string? Feestdag, IReadOnlyList<KlantDag> Klanten);
 
 /// <summary>Maandtotaal van één klant.</summary>
 public record KlantTotaal(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
@@ -39,10 +40,10 @@ public static class TePresterenBerekening
 
     public static bool IsWeekend(DateOnly dag) => dag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
-    /// <summary>Basis te presteren minuten voor een klant op een dag (§4.1).</summary>
-    public static int Basis(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag)
+    /// <summary>Basis te presteren minuten voor een klant op een dag (§4.1): 0 op zaterdag, zondag en feestdagen.</summary>
+    public static int Basis(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag, bool isFeestdag)
     {
-        if (IsWeekend(dag))
+        if (IsWeekend(dag) || isFeestdag)
             return 0;
         return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
     }
