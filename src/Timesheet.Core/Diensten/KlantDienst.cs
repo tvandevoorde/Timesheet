@@ -103,7 +103,10 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
         return Resultaat.Ok();
     }
 
-    /// <summary>Verwijdert een project, alleen zolang er niets naar verwijst (anders: archiveren).</summary>
+    /// <summary>
+    /// Verwijdert een project. Er bestaan nog geen verwijzingen naar projecten;
+    /// zodra registraties bestaan (ticket 04) wordt verwijderen geweigerd als er registraties op staan.
+    /// </summary>
     public async Task<Resultaat> ProjectVerwijderenAsync(int projectId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();

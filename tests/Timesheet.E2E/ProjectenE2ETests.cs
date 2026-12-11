@@ -17,8 +17,10 @@ public sealed class ProjectenE2ETests(AppFixture app) : IClassFixture<AppFixture
         var fouten = pagina.Locator("ul.fouten");
         await Expect(pagina.GetByText("Deze klant heeft nog geen projecten.")).ToBeVisibleAsync();
 
-        // Toevoegen; dubbele naam geweigerd
+        // Toevoegen; dubbele naam geweigerd. Na elke toevoeging wachten tot de server
+        // het formulier geleegd heeft, anders wist die render de volgende invoer.
         await VoegProjectToeAsync(pagina, "Website");
+        await Expect(projecten).ToHaveCountAsync(1);
         await VoegProjectToeAsync(pagina, "Onderhoud");
         await Expect(projecten).ToHaveCountAsync(2);
         await VoegProjectToeAsync(pagina, "website");

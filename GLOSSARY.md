@@ -20,6 +20,9 @@ Onderdeel van precies één **Klant** waarop een **Registratie** geboekt wordt.
 Toestand van een **Klant** of **Project** die niet meer gekozen kan worden voor nieuwe **Registraties**, maar met behoud van bestaande.
 _Vermijd_: Verwijderd, inactief
 
+**Actief**:
+Toestand van een **Klant** of **Project** die niet **Gearchiveerd** is; een gearchiveerd item weer actief maken heet **terugzetten**.
+
 **Registratie**:
 Eén aaneengesloten blok gepresteerde tijd op één dag voor één **Project**, met start, stop en omschrijving.
 _Vermijd_: Boeking, entry, prestatie

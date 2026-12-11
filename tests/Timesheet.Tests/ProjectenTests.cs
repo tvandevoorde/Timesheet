@@ -108,6 +108,19 @@ public sealed class ProjectenTests : IDisposable
     }
 
     [Fact]
+    public async Task Klant_archiveren_laat_zijn_projecten_ongemoeid()
+    {
+        var acme = await KlantAsync("Acme", "AC");
+        var website = (await _klanten.ProjectToevoegenAsync(acme, "Website")).Waarde;
+
+        await _klanten.ArchiverenAsync(acme, gearchiveerd: true);
+
+        Assert.Equal(new ProjectItem(website, acme, "Website", Gearchiveerd: false), Assert.Single(await _klanten.ProjectenAsync(acme)));
+        var klant = await _klanten.OphalenAsync(acme);
+        Assert.Equal(("Acme", "AC", "#1f77b4"), (klant!.Naam, klant.Code, klant.Kleur));
+    }
+
+    [Fact]
     public async Task Klant_met_projecten_verwijderen_wordt_geweigerd()
     {
         var acme = await KlantAsync("Acme", "AC");
