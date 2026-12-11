@@ -1,0 +1,24 @@
+﻿@inherits LayoutComponentBase
+
+<nav class="menubalk">
+    <span class="app-naam">Timesheet</span>
+    <NavLink href="" Match="NavLinkMatch.All">Jaaroverzicht</NavLink>
+    <NavLink href="registraties">Registraties</NavLink>
+    <NavLink href="afwezigheden">Afwezigheden</NavLink>
+    <span class="menu-groep">
+        Instellingen:
+        <NavLink href="instellingen/klanten">Klanten</NavLink>
+        <NavLink href="instellingen/feestdagen">Feestdagen</NavLink>
+        <NavLink href="instellingen/algemeen">Algemeen</NavLink>
+    </span>
+</nav>
+
+<main>
+    @Body
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Er is een onverwachte fout opgetreden.
+    <a href="." class="reload">Herladen</a>
+    <span class="dismiss">🗙</span>
+</div>

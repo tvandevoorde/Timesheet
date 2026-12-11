@@ -1,0 +1,120 @@
+@page "/instellingen/klanten"
+@using Timesheet.Core.Diensten
+@inject KlantDienst KlantDienst
+
+<PageTitle>Klanten</PageTitle>
+
+<h1>Klanten</h1>
+
+<section class="formulier">
+    <h2>@(_bewerkId is null ? "Nieuwe klant" : "Klant aanpassen")</h2>
+
+    <label>
+        Naam
+        <input @bind="_naam" maxlength="100" />
+    </label>
+    <label>
+        Code
+        <input @bind="_code" maxlength="4" class="code-invoer" />
+    </label>
+    <label>
+        Kleur
+        <input type="color" @bind="_kleur" />
+    </label>
+
+    <div class="acties">
+        <button @onclick="OpslaanAsync">Opslaan</button>
+        @if (_bewerkId is not null)
+        {
+            <button class="secundair" @onclick="Leegmaken">Annuleren</button>
+        }
+    </div>
+
+    @if (_fouten.Count > 0)
+    {
+        <ul class="fouten">
+            @foreach (var fout in _fouten)
+            {
+                <li>@fout</li>
+            }
+        </ul>
+    }
+</section>
+
+@if (_klanten is null)
+{
+    <p>Laden…</p>
+}
+else if (_klanten.Count == 0)
+{
+    <p>Er zijn nog geen klanten. Maak hierboven je eerste klant aan.</p>
+}
+else
+{
+    <table class="lijst">
+        <thead>
+            <tr><th>Code</th><th>Naam</th><th>Kleur</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var klant in _klanten)
+            {
+                <tr>
+                    <td><span class="klantcode" style="color: @klant.Kleur">@klant.Code</span></td>
+                    <td>@klant.Naam</td>
+                    <td><span class="kleurstaal" style="background: @klant.Kleur"></span> @klant.Kleur</td>
+                    <td><button class="secundair" @onclick="() => Bewerken(klant)">Aanpassen</button></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private const string StandaardKleur = "#1f77b4";
+
+    private IReadOnlyList<KlantItem>? _klanten;
+    private int? _bewerkId;
+    private string _naam = "";
+    private string _code = "";
+    private string _kleur = StandaardKleur;
+    private IReadOnlyList<string> _fouten = [];
+
+    protected override async Task OnInitializedAsync() => await LadenAsync();
+
+    private async Task LadenAsync() => _klanten = await KlantDienst.LijstAsync();
+
+    private void Bewerken(KlantItem klant)
+    {
+        _bewerkId = klant.Id;
+        _naam = klant.Naam;
+        _code = klant.Code;
+        _kleur = klant.Kleur;
+        _fouten = [];
+    }
+
+    private void Leegmaken()
+    {
+        _bewerkId = null;
+        _naam = "";
+        _code = "";
+        _kleur = StandaardKleur;
+        _fouten = [];
+    }
+
+    private async Task OpslaanAsync()
+    {
+        var invoer = new KlantInvoer(_naam, _code, _kleur);
+        Resultaat resultaat = _bewerkId is { } id
+            ? await KlantDienst.AanpassenAsync(id, invoer)
+            : await KlantDienst.AanmakenAsync(invoer);
+
+        if (!resultaat.Geslaagd)
+        {
+            _fouten = resultaat.Fouten;
+            return;
+        }
+
+        Leegmaken();
+        await LadenAsync();
+    }
+}

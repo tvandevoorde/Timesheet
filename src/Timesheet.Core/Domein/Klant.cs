@@ -1,0 +1,9 @@
+namespace Timesheet.Core.Domein;
+
+public class Klant
+{
+    public int Id { get; set; }
+    public required string Naam { get; set; }
+    public required string Code { get; set; }
+    public required string Kleur { get; set; }
+}

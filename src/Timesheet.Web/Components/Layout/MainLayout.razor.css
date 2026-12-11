@@ -1,0 +1,56 @@
+.menubalk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 1.25rem;
+    background: #1f2937;
+    color: #e5e7eb;
+}
+
+.app-naam {
+    font-weight: 600;
+    margin-right: 1rem;
+}
+
+.menu-groep {
+    display: flex;
+    gap: 0.75rem;
+    margin-left: auto;
+    color: #9ca3af;
+}
+
+.menubalk ::deep a {
+    color: #e5e7eb;
+    text-decoration: none;
+}
+
+.menubalk ::deep a.active {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+main {
+    padding: 1rem 1.25rem;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
