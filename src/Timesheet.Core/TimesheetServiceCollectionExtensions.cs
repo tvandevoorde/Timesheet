@@ -20,6 +20,7 @@ public static class TimesheetServiceCollectionExtensions
         services.AddScoped<RegistratieDienst>();
         services.AddScoped<FeestdagDienst>();
         services.AddScoped<AfwezigheidDienst>();
+        services.AddScoped<InstellingenDienst>();
         return services;
     }
 }

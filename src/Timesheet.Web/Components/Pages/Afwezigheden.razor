@@ -55,7 +55,7 @@
         </label>
         <label>
             Tot
-            <input type="date" @bind="_tot" />
+            <input type="date" @bind="_tot" @bind:after="TotGewijzigd" />
         </label>
     }
     else
@@ -65,6 +65,15 @@
             <input type="date" @bind="_van" />
         </label>
     }
+    <label>
+        Deel
+        <select @bind="_deel">
+            @foreach (var deel in Enum.GetValues<AfwezigheidDeel>())
+            {
+                <option value="@deel" disabled="@(deel != AfwezigheidDeel.HeleDag && !IsLosseDag)">@DeelNaam(deel)</option>
+            }
+        </select>
+    </label>
     <div class="acties volle-breedte">
         <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Afwezigheid toevoegen" : "Afwezigheid opslaan")</button>
         @if (_bewerkId is not null)
@@ -72,7 +81,7 @@
             <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
         }
     </div>
-    <p class="volle-breedte hulptekst">Een afwezigheid geldt voor de hele dag en voor alle klanten. Een periode slaat weekends en feestdagen over.</p>
+    <p class="volle-breedte hulptekst">Een afwezigheid geldt voor alle klanten. Een voormiddag of namiddag kan alleen voor één dag (van = tot); een periode slaat weekends en feestdagen over.</p>
     <Foutenlijst Fouten="_fouten" />
     @if (_melding is not null)
     {
@@ -98,7 +107,7 @@
 {
     <table class="lijst afwezigheden">
         <thead>
-            <tr><th>Datum</th><th>Dag</th><th>Soort</th><th></th></tr>
+            <tr><th>Datum</th><th>Dag</th><th>Soort</th><th>Deel</th><th></th></tr>
         </thead>
         <tbody>
             @foreach (var afwezigheid in _afwezigheden)
@@ -107,6 +116,7 @@
                     <td>@Tijdsweergave.Datum(afwezigheid.Datum)</td>
                     <td>@Tijdsweergave.Weekdag(afwezigheid.Datum)</td>
                     <td><span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)">@Afwezigheidsweergave.Naam(afwezigheid.Soort)</span></td>
+                    <td>@DeelNaam(afwezigheid.Deel)</td>
                     <td class="rij-acties">
                         @if (_verwijderId == afwezigheid.Id)
                         {
@@ -139,6 +149,7 @@
     private AfwezigheidSoort? _soort;
     private DateOnly _van;
     private DateOnly _tot;
+    private AfwezigheidDeel _deel;
     private int? _bewerkId;
     private int? _verwijderId;
     private IReadOnlyList<string> _fouten = [];
@@ -167,6 +178,23 @@
     /// <summary>Een nieuwe van-datum maakt er standaard een losse dag van; kies daarna eventueel een latere tot-datum.</summary>
     private void VanGewijzigd() => _tot = _van;
 
+    /// <summary>Een periode beslaat altijd hele dagen: wordt het er een, dan valt een gekozen daghelft terug op de hele dag.</summary>
+    private void TotGewijzigd()
+    {
+        if (!IsLosseDag)
+            _deel = AfwezigheidDeel.HeleDag;
+    }
+
+    /// <summary>VM/NM kan alleen bij één dag; bij het aanpassen is er altijd maar één datum.</summary>
+    private bool IsLosseDag => _bewerkId is not null || _van == _tot;
+
+    /// <summary>"Hele dag", "Voormiddag", "Namiddag".</summary>
+    private static string DeelNaam(AfwezigheidDeel deel)
+    {
+        var naam = Afwezigheidsweergave.Deel(deel);
+        return char.ToUpper(naam[0], Tijdsweergave.Cultuur) + naam[1..];
+    }
+
     private void FormulierLeegmaken()
     {
         _bewerkId = null;
@@ -175,6 +203,7 @@
         var vandaag = Klok.Vandaag();
         _van = vandaag.Year == _jaar ? vandaag : Kalenderjaar.EersteDag(_jaar);
         _tot = _van;
+        _deel = AfwezigheidDeel.HeleDag;
         _fouten = [];
     }
 
@@ -185,6 +214,7 @@
         _soort = afwezigheid.Soort;
         _van = afwezigheid.Datum;
         _tot = afwezigheid.Datum;
+        _deel = afwezigheid.Deel;
         _fouten = [];
         _melding = null;
     }
@@ -194,14 +224,14 @@
         _melding = null;
         if (_bewerkId is { } id)
         {
-            var resultaat = await AfwezigheidDienst.AanpassenAsync(id, _soort, _van);
+            var resultaat = await AfwezigheidDienst.AanpassenAsync(id, _soort, _van, _deel);
             _fouten = resultaat.Fouten;
             if (!resultaat.Geslaagd)
                 return;
         }
         else
         {
-            var resultaat = await AfwezigheidDienst.ToevoegenAsync(new AfwezigheidInvoer(_soort, _van, _tot));
+            var resultaat = await AfwezigheidDienst.ToevoegenAsync(new AfwezigheidInvoer(_soort, _van, _tot, _deel));
             _fouten = resultaat.Fouten;
             if (!resultaat.Geslaagd)
                 return;

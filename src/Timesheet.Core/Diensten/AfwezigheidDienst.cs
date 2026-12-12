@@ -7,8 +7,11 @@ using Timesheet.Core.Weergave;
 
 namespace Timesheet.Core.Diensten;
 
-/// <summary>Invoer van een afwezigheid voor een hele dag: één dag (van = tot) of een periode.</summary>
-public record AfwezigheidInvoer(AfwezigheidSoort? Soort, DateOnly Van, DateOnly Tot);
+/// <summary>
+/// Invoer van een afwezigheid: één dag (van = tot) of een periode. Een voormiddag of namiddag kan alleen voor één dag;
+/// een periode beslaat altijd hele dagen.
+/// </summary>
+public record AfwezigheidInvoer(AfwezigheidSoort? Soort, DateOnly Van, DateOnly Tot, AfwezigheidDeel Deel = AfwezigheidDeel.HeleDag);
 
 public record AfwezigheidItem(int Id, DateOnly Datum, AfwezigheidSoort Soort, AfwezigheidDeel Deel);
 
@@ -38,6 +41,8 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             fouten.Add("De datum tot mag niet vóór de datum van liggen.");
         else if (invoer.Tot.DayNumber - invoer.Van.DayNumber >= AfwezigheidRegels.MaxPeriodeDagen)
             fouten.Add($"Een periode mag hoogstens {AfwezigheidRegels.MaxPeriodeDagen} dagen lang zijn.");
+        if (invoer.Deel != AfwezigheidDeel.HeleDag && invoer.Tot != invoer.Van)
+            fouten.Add("Een voormiddag of namiddag kan alleen voor één dag (van = tot); een periode beslaat altijd hele dagen.");
         if (fouten.Count > 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
 
@@ -48,22 +53,22 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             return Resultaat<AfwezigheidToevoeging>.Mislukt(["Deze periode bevat geen werkdagen: weekends en feestdagen worden overgeslagen."]);
 
         await using var db = await contextFactory.CreateDbContextAsync();
-        fouten = await ConflictenAsync(db, dagen, behalveId: null);
+        fouten = await ConflictenAsync(db, dagen, invoer.Deel, behalveId: null);
         if (fouten.Count > 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
 
         db.Afwezigheden.AddRange(dagen.Select(datum =>
-            new Afwezigheid { Datum = datum, Soort = invoer.Soort!.Value, Deel = AfwezigheidDeel.HeleDag }));
+            new Afwezigheid { Datum = datum, Soort = invoer.Soort!.Value, Deel = invoer.Deel }));
         if (!await OpslaanAsync(db))
             return Resultaat<AfwezigheidToevoeging>.Mislukt([AfwezigheidNietOpgeslagen]);
         return Resultaat<AfwezigheidToevoeging>.Ok(new AfwezigheidToevoeging(dagen, overgeslagen));
     }
 
     /// <summary>
-    /// Wijzigt soort en datum van één afwezigheid. Een nieuwe datum volgt de regels van een losse dag; blijft de datum gelijk,
+    /// Wijzigt soort, datum en deel van één afwezigheid. Een nieuwe datum volgt de regels van een losse dag; blijft de datum gelijk,
     /// dan mag dat ook als er intussen een feestdag op die dag staat (plan.md §5.3: bestaande afwezigheden blijven bestaan).
     /// </summary>
-    public async Task<Resultaat> AanpassenAsync(int id, AfwezigheidSoort? soort, DateOnly datum)
+    public async Task<Resultaat> AanpassenAsync(int id, AfwezigheidSoort? soort, DateOnly datum, AfwezigheidDeel deel)
     {
         if (soort is null)
             return Resultaat.Mislukt([SoortVerplicht]);
@@ -76,12 +81,13 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (afwezigheid.Datum != datum && (await WerkdagenAsync(datum, datum)).Overgeslagen is [var geenWerkdag])
             return Resultaat.Mislukt([GeenWerkdag(geenWerkdag)]);
 
-        var fouten = await ConflictenAsync(db, [datum], behalveId: id);
+        var fouten = await ConflictenAsync(db, [datum], deel, behalveId: id);
         if (fouten.Count > 0)
             return Resultaat.Mislukt(fouten);
 
         afwezigheid.Soort = soort.Value;
         afwezigheid.Datum = datum;
+        afwezigheid.Deel = deel;
         if (!await OpslaanAsync(db))
             return Resultaat.Mislukt([AfwezigheidNietOpgeslagen]);
         return Resultaat.Ok();
@@ -110,20 +116,33 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     }
 
     /// <summary>
-    /// Dagen die al bezet zijn (plan.md §5.2): een andere afwezigheid, of registraties die er na een hele dag afwezigheid
-    /// niet meer zouden mogen. Alles of niets: één bezette dag weigert de hele invoer.
+    /// Dagen die al bezet zijn (plan.md §5.2): een afwezigheid die botst met <paramref name="deel"/>, of registraties die er
+    /// met de nieuwe afwezigheid (samen met een afwezigheid in de andere daghelft) niet meer zouden mogen volgens §5.1.
+    /// Alles of niets: één bezette dag weigert de hele invoer.
     /// </summary>
-    private static async Task<List<string>> ConflictenAsync(TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int? behalveId)
+    private static async Task<List<string>> ConflictenAsync(
+        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, AfwezigheidDeel deel, int? behalveId)
     {
         var fouten = new List<string>();
-        var afwezigheden = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId);
-        if (afwezigheden.Count > 0)
-            fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ",
-                afwezigheden.OrderBy(a => a.Key).Select(a => $"{Tijdsweergave.DagEnDatum(a.Key)} ({Afwezigheidsweergave.Naam(a.Value)})")) + ".");
+        var bestaande = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId);
+        var botsend = bestaande
+            .Select(a => (Datum: a.Key, Afwezigheden: a.Value.Where(b => AfwezigheidRegels.Botsen(deel, b.Deel)).ToList()))
+            .Where(a => a.Afwezigheden.Count > 0)
+            .OrderBy(a => a.Datum)
+            .ToList();
+        if (botsend.Count > 0)
+            fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ", botsend.Select(a =>
+                $"{Tijdsweergave.DagEnDatum(a.Datum)} ({string.Join("; ", a.Afwezigheden.Select(Afwezigheidsweergave.Naam))})")) + ".");
 
-        var registraties = await DagInhoud.RegistratiesAsync(db, dagen);
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        var registraties = await DagInhoud.RegistratiesAsync(db, dagen, alleen: (datum, start, stop) =>
+        {
+            var andereDaghelft = bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel).Where(d => !AfwezigheidRegels.Botsen(deel, d)) ?? [];
+            AfwezigheidDeel[] delen = [deel, .. andereDaghelft];
+            return !AfwezigheidRegels.RegistratieToegestaan(delen, start, stop, grens);
+        });
         if (registraties.Count > 0)
-            fouten.Add("Op deze dag(en) staan registraties; verwijder of verplaats die eerst: " + string.Join("; ",
+            fouten.Add("Op deze dag(en) staan registraties die dan niet meer mogen; verwijder of verplaats die eerst: " + string.Join("; ",
                 registraties.OrderBy(r => r.Key).Select(r => $"{Tijdsweergave.DagEnDatum(r.Key)}: {string.Join(", ", r.Value)}")) + ".");
         return fouten;
     }

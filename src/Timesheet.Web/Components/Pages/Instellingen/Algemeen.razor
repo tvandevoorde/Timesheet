@@ -1,6 +1,58 @@
 @page "/instellingen/algemeen"
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
+@inject InstellingenDienst InstellingenDienst
 
 <PageTitle>Algemene instellingen</PageTitle>
 
 <h1>Algemene instellingen</h1>
-<p>De algemene instellingen volgen in een volgende stap.</p>
+
+@if (!_geladen)
+{
+    <p>Laden…</p>
+    return;
+}
+
+<section class="formulier">
+    <h2>Daghelften</h2>
+    <label>
+        Daghelftgrens
+        <input type="time" step="@(RegistratieRegels.TijdStapMinuten * 60)" @bind="_grens" @bind:event="oninput" />
+    </label>
+    <div class="acties volle-breedte">
+        <button @onclick="OpslaanAsync">Opslaan</button>
+    </div>
+    <p class="volle-breedte hulptekst">
+        De grens tussen voormiddag en namiddag (standaard @Tijdsweergave.Tijd(InstellingenRegels.StandaardDaghelftGrens)).
+        Bij een afwezigheid in de voormiddag moeten registraties om of na de grens starten, in de namiddag om of vóór de grens eindigen.
+        Een nieuwe grens geldt voor nieuwe en aangepaste registraties; bestaande registraties worden niet opnieuw gecontroleerd.
+    </p>
+    <Foutenlijst Fouten="_fouten" />
+    @if (_melding is not null)
+    {
+        <p class="volle-breedte melding" role="status">@_melding</p>
+    }
+</section>
+
+@code {
+    private bool _geladen;
+    private TimeOnly? _grens;
+    private IReadOnlyList<string> _fouten = [];
+    private string? _melding;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _grens = await InstellingenDienst.DaghelftGrensAsync();
+        _geladen = true;
+    }
+
+    private async Task OpslaanAsync()
+    {
+        _melding = null;
+        var resultaat = await InstellingenDienst.DaghelftGrensAanpassenAsync(_grens);
+        _fouten = resultaat.Fouten;
+        if (resultaat.Geslaagd)
+            _melding = $"De daghelftgrens staat op {Tijdsweergave.Tijd(_grens!.Value)}.";
+    }
+}

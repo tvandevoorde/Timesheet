@@ -53,7 +53,7 @@ public sealed class AfwezighedenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var overzicht = await _overzicht.BerekenAsync(2026);
         var dag = Dag(overzicht, Dinsdag);
-        Assert.Equal(AfwezigheidSoort.Verlof, dag.Afwezigheid);
+        Assert.Equal(AfwezigheidSoort.Verlof, dag.HeleDagAfwezigheid);
         Assert.Empty(dag.Klanten);
         // Februari 2026 telt 20 werkdagen; met één verlofdag blijven er 19.
         Assert.Equal(
@@ -193,8 +193,8 @@ public sealed class AfwezighedenTests : IDisposable
         await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag));
         var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
 
-        Assert.True((await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Dinsdag)).Geslaagd);
-        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Maandag);
+        Assert.True((await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Dinsdag, AfwezigheidDeel.HeleDag)).Geslaagd);
+        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Maandag, AfwezigheidDeel.HeleDag);
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var afwezigheid = Assert.Single(await _afwezigheden.VanJaarAsync(2026));
@@ -211,9 +211,9 @@ public sealed class AfwezighedenTests : IDisposable
             acme.Klant, acme.Project, woensdag, new TimeOnly(9, 0), new TimeOnly(10, 0), "Overleg"));
         var id = (await _afwezigheden.VanJaarAsync(2026)).First().Id;
 
-        Assert.Contains("weekend", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Zaterdag)).Fouten));
-        Assert.Contains("Verlof", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Dinsdag)).Fouten));
-        Assert.Contains("Overleg", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, woensdag)).Fouten));
+        Assert.Contains("weekend", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Zaterdag, AfwezigheidDeel.HeleDag)).Fouten));
+        Assert.Contains("Verlof", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.HeleDag)).Fouten));
+        Assert.Contains("Overleg", string.Join(" ", (await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, woensdag, AfwezigheidDeel.HeleDag)).Fouten));
         Assert.Equal([Maandag, Dinsdag], (await _afwezigheden.VanJaarAsync(2026)).Select(a => a.Datum));
     }
 
@@ -229,7 +229,7 @@ public sealed class AfwezighedenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Empty(await _afwezigheden.VanJaarAsync(2026));
         var dag = await _overzicht.DagTotaalAsync(Dinsdag);
-        Assert.Null(dag.Dag.Afwezigheid);
+        Assert.Null(dag.Dag.HeleDagAfwezigheid);
         Assert.Equal(480, Assert.Single(dag.Dag.Klanten).TePresterenMinuten);
     }
 
@@ -265,7 +265,7 @@ public sealed class AfwezighedenTests : IDisposable
         await _feestdagen.ToevoegenAsync(Dinsdag, "Brugdag");
         var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
 
-        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Dinsdag);
+        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Dinsdag, AfwezigheidDeel.HeleDag);
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Equal(AfwezigheidSoort.Ziekte, Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Soort);

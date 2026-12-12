@@ -50,10 +50,11 @@ else
                                         {
                                             <span class="label label-feestdag" title="@feestdag">Feestdag</span>
                                         }
-                                        @if (dag.Afwezigheid is { } afwezigheid)
+                                        @foreach (var afwezigheid in dag.Afwezigheden)
                                         {
-                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk. *@
-                                            <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid)"
+                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk.
+                                               Bij een halve dag blijven de klantregels staan, met een label ½V of ½N. *@
+                                            <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)"
                                                   title="@Afwezigheidsweergave.Naam(afwezigheid)">@Afwezigheidsweergave.Label(afwezigheid)</span>
                                         }
                                         @foreach (var klantDag in dag.Klanten)

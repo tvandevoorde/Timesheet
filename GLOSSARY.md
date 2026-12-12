@@ -49,6 +49,9 @@ Een hele dag of een **Daghelft** waarop niet gepresteerd wordt, van het soort **
 **Daghelft**:
 De voormiddag of de namiddag van een dag.
 
+**Daghelftgrens**:
+Het instelbare tijdstip (standaard 12:00) waarop de voormiddag eindigt en de namiddag begint; **Registraties** op een dag met een halve **Afwezigheid** moeten in de andere **Daghelft** vallen.
+
 **Ziekte**:
 Soort **Afwezigheid** wegens ziekte.
 
