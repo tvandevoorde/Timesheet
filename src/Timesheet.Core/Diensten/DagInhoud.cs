@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
 using Timesheet.Core.Weergave;
@@ -8,14 +9,19 @@ namespace Timesheet.Core.Diensten;
 /// <summary>Wat er op bepaalde dagen al staat, als tekst voor fout- en waarschuwingsmeldingen.</summary>
 internal static class DagInhoud
 {
-    /// <summary>Per dag de registraties, gesorteerd op start, als "AC 09:00–10:30 Overleg".</summary>
-    public static async Task<Dictionary<DateOnly, List<string>>> RegistratiesAsync(TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen)
+    /// <summary>
+    /// Per dag de registraties, gesorteerd op start, als "AC 09:00–10:30 Overleg";
+    /// met <paramref name="alleen"/> enkel de registraties (datum, start, stop) die daaraan voldoen.
+    /// </summary>
+    public static async Task<Dictionary<DateOnly, List<string>>> RegistratiesAsync(
+        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, Func<DateOnly, TimeOnly, TimeOnly, bool>? alleen = null)
     {
         var registraties = await db.Registraties
             .Where(r => dagen.Contains(r.Datum))
             .Select(r => new { r.Datum, r.Start, r.Stop, r.Omschrijving, KlantCode = r.Project.Klant.Code })
             .ToListAsync();
         return registraties
+            .Where(r => alleen is null || alleen(r.Datum, r.Start, r.Stop))
             .GroupBy(r => r.Datum)
             .ToDictionary(
                 g => g.Key,
@@ -24,16 +30,18 @@ internal static class DagInhoud
                     .ToList());
     }
 
-    /// <summary>Per dag het soort afwezigheid, eventueel zonder de afwezigheid met id <paramref name="behalveId"/>.</summary>
-    public static async Task<Dictionary<DateOnly, AfwezigheidSoort>> AfwezighedenAsync(
+    /// <summary>
+    /// Per dag de afwezigheden (hele dag, of voormiddag vóór namiddag), eventueel zonder de afwezigheid met id <paramref name="behalveId"/>.
+    /// </summary>
+    public static async Task<Dictionary<DateOnly, List<DagAfwezigheid>>> AfwezighedenAsync(
         TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int? behalveId = null)
     {
         var afwezigheden = await db.Afwezigheden
             .Where(a => dagen.Contains(a.Datum) && a.Id != behalveId)
-            .Select(a => new { a.Datum, a.Soort })
+            .Select(a => new { a.Datum, a.Soort, a.Deel })
             .ToListAsync();
         return afwezigheden
             .GroupBy(a => a.Datum)
-            .ToDictionary(g => g.Key, g => g.First().Soort);
+            .ToDictionary(g => g.Key, g => g.OrderBy(a => a.Deel).Select(a => new DagAfwezigheid(a.Soort, a.Deel)).ToList());
     }
 }

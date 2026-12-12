@@ -8,13 +8,20 @@ public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int Week
 /// <summary>Gepresteerde en te presteren minuten van één klant op één dag.</summary>
 public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
 
+/// <summary>Een afwezigheid zoals ze op een dag staat: welk soort, voor de hele dag of één daghelft.</summary>
+public record DagAfwezigheid(AfwezigheidSoort Soort, AfwezigheidDeel Deel);
+
 /// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
 /// <param name="FeestdagNaam">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
-/// <param name="Afwezigheid">Het soort afwezigheid voor de hele dag, of null als er geen is.</param>
+/// <param name="Afwezigheden">De afwezigheden op die dag (hele dag, of voormiddag vóór namiddag); leeg als er geen zijn.</param>
 public record DagOverzicht(
-    DateOnly Datum, bool IsWeekend, bool IsVandaag, string? FeestdagNaam, AfwezigheidSoort? Afwezigheid, IReadOnlyList<KlantDag> Klanten)
+    DateOnly Datum, bool IsWeekend, bool IsVandaag, string? FeestdagNaam, IReadOnlyList<DagAfwezigheid> Afwezigheden, IReadOnlyList<KlantDag> Klanten)
 {
     public bool IsFeestdag => FeestdagNaam is not null;
+
+    /// <summary>Het soort afwezigheid voor de hele dag, of null als er geen is (een halve dag telt hier niet).</summary>
+    public AfwezigheidSoort? HeleDagAfwezigheid =>
+        Afwezigheden.FirstOrDefault(a => a.Deel == AfwezigheidDeel.HeleDag)?.Soort;
 }
 
 /// <summary>Maandtotaal van één klant.</summary>
@@ -53,8 +60,28 @@ public static class TePresterenBerekening
         return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
     }
 
-    /// <summary>Te presteren minuten na afwezigheden (§4.3): een afwezigheid voor de hele dag laat niets over, voor alle klanten.</summary>
-    public static int TePresteren(int basis, bool heleDagAfwezig) => heleDagAfwezig ? 0 : basis;
+    /// <summary>
+    /// De minuten van de basis die een deel van de dag beslaat (§4.2): voormiddag = round(basis / 2),
+    /// namiddag = basis − voormiddag, zodat VM + NM altijd exact de basis is; hele dag = basis.
+    /// </summary>
+    public static int DeelMinuten(int basis, AfwezigheidDeel deel)
+    {
+        var voormiddag = (int)Math.Round(basis / 2m, MidpointRounding.AwayFromZero);
+        return deel switch
+        {
+            AfwezigheidDeel.HeleDag => basis,
+            AfwezigheidDeel.Voormiddag => voormiddag,
+            AfwezigheidDeel.Namiddag => basis - voormiddag,
+            _ => throw new ArgumentOutOfRangeException(nameof(deel)),
+        };
+    }
+
+    /// <summary>
+    /// Te presteren minuten na afwezigheden (§4.3): elke afwezigheid trekt de minuten van haar deel af, voor alle klanten.
+    /// Een hele dag of VM + NM laat dus niets over.
+    /// </summary>
+    public static int TePresteren(int basis, IEnumerable<AfwezigheidDeel> afwezigeDelen) =>
+        Math.Max(0, basis - afwezigeDelen.Sum(deel => DeelMinuten(basis, deel)));
 
     /// <summary>Gepresteerde minuten: de som van (stop − start) over de registraties (§4.4).</summary>
     public static int GepresteerdeMinuten(IEnumerable<(TimeOnly Start, TimeOnly Stop)> registraties) =>

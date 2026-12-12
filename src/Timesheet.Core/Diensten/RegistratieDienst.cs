@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
 using Timesheet.Core.Feestdagen;
@@ -177,13 +178,10 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
             }
         }
 
-        var afwezigheid = await db.Afwezigheden
-            .Where(a => a.Datum == invoer.Datum && a.Deel == AfwezigheidDeel.HeleDag)
-            .Select(a => (AfwezigheidSoort?)a.Soort)
-            .FirstOrDefaultAsync();
-        if (afwezigheid is { } soort)
-            fouten.Add($"Op {Tijdsweergave.Datum(invoer.Datum)} ben je de hele dag afwezig ({Afwezigheidsweergave.Naam(soort)}); " +
-                       "daarop kunnen geen registraties ingevoerd worden.");
+        var afwezigheden = (await DagInhoud.AfwezighedenAsync(db, [invoer.Datum])).GetValueOrDefault(invoer.Datum) ?? [];
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        if (AfwezigheidFout(invoer, afwezigheden, grens) is { } afwezigheidFout)
+            fouten.Add(afwezigheidFout);
 
         if (fouten.Count > 0)
             return fouten;
@@ -198,5 +196,26 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
             fouten.Add($"Deze registratie overlapt met {r.KlantCode} {Tijdsweergave.Tijd(r.Start)}–{Tijdsweergave.Tijd(r.Stop)}.");
 
         return fouten;
+    }
+
+    /// <summary>De regels rond afwezigheden uit plan.md §5.1, of null als de registratie die dag mag.</summary>
+    private static string? AfwezigheidFout(RegistratieInvoer invoer, IReadOnlyList<DagAfwezigheid> afwezigheden, TimeOnly grens)
+    {
+        var datum = Tijdsweergave.Datum(invoer.Datum);
+        if (afwezigheden.Count == 0)
+            return null;
+        if (AfwezigheidRegels.HeleDagAfwezig(afwezigheden.Select(a => a.Deel)))
+            return $"Op {datum} ben je de hele dag afwezig ({string.Join("; ", afwezigheden.Select(Afwezigheidsweergave.Naam))}); " +
+                   "daarop kunnen geen registraties ingevoerd worden.";
+        if (invoer is not { Start: { } start, Stop: { } stop })
+            return null;
+
+        var afwezigheid = afwezigheden.Single();
+        if (AfwezigheidRegels.RegistratieToegestaan([afwezigheid.Deel], start, stop, grens))
+            return null;
+        var naam = Afwezigheidsweergave.Naam(afwezigheid.Soort);
+        return afwezigheid.Deel == AfwezigheidDeel.Voormiddag
+            ? $"Op {datum} ben je in de voormiddag afwezig ({naam}); een registratie moet om of na {Tijdsweergave.Tijd(grens)} starten."
+            : $"Op {datum} ben je in de namiddag afwezig ({naam}); een registratie moet om of vóór {Tijdsweergave.Tijd(grens)} eindigen.";
     }
 }

@@ -1,3 +1,4 @@
+using Timesheet.Core.Berekening;
 using Timesheet.Core.Diensten;
 using Timesheet.Core.Domein;
 
@@ -13,6 +14,31 @@ public static class Afwezigheidsweergave
         AfwezigheidSoort.Opleiding => "Opleiding",
         _ => throw new ArgumentOutOfRangeException(nameof(soort)),
     };
+
+    /// <summary>Het deel van de dag in woorden: "hele dag", "voormiddag", "namiddag".</summary>
+    public static string Deel(AfwezigheidDeel deel) => deel switch
+    {
+        AfwezigheidDeel.HeleDag => "hele dag",
+        AfwezigheidDeel.Voormiddag => "voormiddag",
+        AfwezigheidDeel.Namiddag => "namiddag",
+        _ => throw new ArgumentOutOfRangeException(nameof(deel)),
+    };
+
+    /// <summary>Soort met eventueel de daghelft, voor meldingen: "Verlof" bij een hele dag, anders bv. "Verlof, voormiddag".</summary>
+    public static string Naam(DagAfwezigheid afwezigheid) =>
+        afwezigheid.Deel == AfwezigheidDeel.HeleDag ? Naam(afwezigheid.Soort) : $"{Naam(afwezigheid.Soort)}, {Deel(afwezigheid.Deel)}";
+
+    /// <summary>De markering van een daghelft in het jaaroverzicht (plan.md §7.1): "½V", "½N", of leeg bij een hele dag.</summary>
+    public static string Markering(AfwezigheidDeel deel) => deel switch
+    {
+        AfwezigheidDeel.Voormiddag => "½V",
+        AfwezigheidDeel.Namiddag => "½N",
+        _ => "",
+    };
+
+    /// <summary>Label met markering, bv. "Verlof", "Verlof ½V", "Ziek ½N".</summary>
+    public static string Label(DagAfwezigheid afwezigheid) =>
+        afwezigheid.Deel == AfwezigheidDeel.HeleDag ? Label(afwezigheid.Soort) : $"{Label(afwezigheid.Soort)} {Markering(afwezigheid.Deel)}";
 
     /// <summary>Het korte label in het jaaroverzicht (plan.md §7.1): "Ziek", "Verlof", "Opl.".</summary>
     public static string Label(AfwezigheidSoort soort) => soort switch

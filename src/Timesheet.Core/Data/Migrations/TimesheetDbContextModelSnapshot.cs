@@ -15,7 +15,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212085732_Afwezigheden";
+    public override string LastMigrationId => "20261212092026_AlgemeneInstellingen";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -84,6 +84,26 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Jaar");
 
                 b.ToTable("FeestdagJaren");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("INTEGER");
+
+                b.Property<TimeOnly>("DaghelftGrens")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Instellingen");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        DaghelftGrens = new TimeOnly(12, 0, 0)
+                    });
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Klant", b =>

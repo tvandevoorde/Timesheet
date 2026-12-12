@@ -12,6 +12,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
     public DbSet<Feestdag> Feestdagen => Set<Feestdag>();
     public DbSet<FeestdagJaar> FeestdagJaren => Set<FeestdagJaar>();
     public DbSet<Afwezigheid> Afwezigheden => Set<Afwezigheid>();
+    public DbSet<Instellingen> Instellingen => Set<Instellingen>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -67,6 +68,17 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
                 .OnDelete(DeleteBehavior.Restrict);
             // Vangnet voor "per dag één hele dag, per daghelft één afwezigheid"; de dienst valideert de rest.
             afwezigheid.HasIndex(a => new { a.Datum, a.Deel }).IsUnique();
+        });
+
+        modelBuilder.Entity<Instellingen>(instellingen =>
+        {
+            instellingen.ToTable("Instellingen");
+            instellingen.Property(i => i.Id).ValueGeneratedNever();
+            instellingen.HasData(new Instellingen
+            {
+                Id = InstellingenRegels.EnigeId,
+                DaghelftGrens = InstellingenRegels.StandaardDaghelftGrens,
+            });
         });
 
         modelBuilder.Entity<FeestdagJaar>(jaar =>

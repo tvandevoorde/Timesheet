@@ -49,9 +49,9 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
             waarschuwingen.Add(
                 $"Op {Tijdsweergave.Datum(datum)} staan al registraties: {string.Join("; ", registraties)}. " +
                 "Die blijven bestaan en tellen mee als gepresteerde uren; er zijn die dag geen te presteren uren meer.");
-        if ((await DagInhoud.AfwezighedenAsync(db, [datum])).TryGetValue(datum, out var soort))
+        if ((await DagInhoud.AfwezighedenAsync(db, [datum])).TryGetValue(datum, out var afwezigheden))
             waarschuwingen.Add(
-                $"Op {Tijdsweergave.Datum(datum)} staat al een afwezigheid ({Afwezigheidsweergave.Naam(soort)}). " +
+                $"Op {Tijdsweergave.Datum(datum)} staat al een afwezigheid ({string.Join("; ", afwezigheden.Select(Afwezigheidsweergave.Naam))}). " +
                 "Die blijft bestaan; verwijder ze op het afwezigheidsscherm als ze niet meer nodig is.");
         return waarschuwingen;
     }

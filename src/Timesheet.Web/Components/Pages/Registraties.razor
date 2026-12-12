@@ -6,6 +6,7 @@
 @using Timesheet.Core.Weergave
 @inject RegistratieDienst RegistratieDienst
 @inject JaaroverzichtDienst JaaroverzichtDienst
+@inject InstellingenDienst InstellingenDienst
 @inject TimeProvider Klok
 @inject NavigationManager Navigatie
 
@@ -41,11 +42,24 @@
     </p>
 }
 
-@if (_dagTotaal?.Dag.Afwezigheid is { } afwezigheid)
+@if (_dagTotaal?.Dag.Afwezigheden is { Count: > 0 } afwezigheden)
 {
     <p class="melding afwezigheid" role="status">
-        Op deze dag ben je de hele dag afwezig: <strong>@Afwezigheidsweergave.Naam(afwezigheid)</strong>.
-        Er zijn geen te presteren uren en er kunnen geen registraties ingevoerd worden.
+        @if (AfwezigheidRegels.HeleDagAfwezig(afwezigheden.Select(a => a.Deel)))
+        {
+            <text>Op deze dag ben je de hele dag afwezig: <strong>@string.Join(", ", afwezigheden.Select(Afwezigheidsweergave.Naam))</strong>.
+            Er zijn geen te presteren uren en er kunnen geen registraties ingevoerd worden.</text>
+        }
+        else if (afwezigheden[0] is { Deel: AfwezigheidDeel.Voormiddag } voormiddag)
+        {
+            <text>Op deze dag ben je in de voormiddag afwezig: <strong>@Afwezigheidsweergave.Naam(voormiddag.Soort)</strong>.
+            Registraties moeten om of na @Tijdsweergave.Tijd(_daghelftGrens) starten.</text>
+        }
+        else
+        {
+            <text>Op deze dag ben je in de namiddag afwezig: <strong>@Afwezigheidsweergave.Naam(afwezigheden[0].Soort)</strong>.
+            Registraties moeten om of vóór @Tijdsweergave.Tijd(_daghelftGrens) eindigen.</text>
+        }
     </p>
 }
 
@@ -170,6 +184,7 @@ else
     private IReadOnlyList<ProjectKeuze> _projecten = [];
     private IReadOnlyList<RegistratieItem> _registraties = [];
     private DagTotaal? _dagTotaal;
+    private TimeOnly _daghelftGrens;
 
     private int? _klantId;
     private int? _projectId;
@@ -217,6 +232,7 @@ else
     {
         _registraties = await RegistratieDienst.VanDagAsync(_datum);
         _dagTotaal = await JaaroverzichtDienst.DagTotaalAsync(_datum);
+        _daghelftGrens = await InstellingenDienst.DaghelftGrensAsync();
     }
 
     private async Task KlantGewijzigdAsync()
