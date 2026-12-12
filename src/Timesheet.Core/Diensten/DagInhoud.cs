@@ -36,7 +36,4 @@ internal static class DagInhoud
             .GroupBy(a => a.Datum)
             .ToDictionary(g => g.Key, g => g.First().Soort);
     }
-
-    /// <summary>Een dag als "dinsdag 03/02/2026".</summary>
-    public static string Dag(DateOnly datum) => $"{Tijdsweergave.Weekdag(datum)} {Tijdsweergave.Datum(datum)}";
 }

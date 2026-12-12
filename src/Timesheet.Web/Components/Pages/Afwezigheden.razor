@@ -88,7 +88,7 @@
     @foreach (var totaal in _totalen)
     {
         <span class="totaal">
-            <span class="label label-afwezigheid @Klasse(totaal.Soort)">@Afwezigheidsweergave.Naam(totaal.Soort)</span>
+            <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(totaal.Soort)">@Afwezigheidsweergave.Naam(totaal.Soort)</span>
             @Afwezigheidsweergave.Dagen(totaal.Dagen)
         </span>
     }
@@ -106,7 +106,7 @@
                 <tr class="@(_bewerkId == afwezigheid.Id ? "in-bewerking" : null)">
                     <td>@Tijdsweergave.Datum(afwezigheid.Datum)</td>
                     <td>@Tijdsweergave.Weekdag(afwezigheid.Datum)</td>
-                    <td><span class="label label-afwezigheid @Klasse(afwezigheid.Soort)">@Afwezigheidsweergave.Naam(afwezigheid.Soort)</span></td>
+                    <td><span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)">@Afwezigheidsweergave.Naam(afwezigheid.Soort)</span></td>
                     <td class="rij-acties">
                         @if (_verwijderId == afwezigheid.Id)
                         {
@@ -163,7 +163,6 @@
         _totalen = await AfwezigheidDienst.TotalenAsync(_jaar);
     }
 
-    private static string Klasse(AfwezigheidSoort soort) => soort.ToString().ToLowerInvariant();
 
     /// <summary>Een nieuwe van-datum maakt er standaard een losse dag van; kies daarna eventueel een latere tot-datum.</summary>
     private void VanGewijzigd() => _tot = _van;
@@ -206,19 +205,10 @@
             _fouten = resultaat.Fouten;
             if (!resultaat.Geslaagd)
                 return;
-            _melding = Melding(resultaat.Waarde!);
+            _melding = Afwezigheidsweergave.Toevoeging(resultaat.Waarde!);
         }
         FormulierLeegmaken();
         await LadenAsync();
-    }
-
-    private static string Melding(AfwezigheidToevoeging toevoeging)
-    {
-        var melding = $"{Afwezigheidsweergave.Dagen(toevoeging.Aangemaakt.Count)} toegevoegd.";
-        if (toevoeging.Overgeslagen.Count > 0)
-            melding += " Overgeslagen: " + string.Join(", ", toevoeging.Overgeslagen.Select(o =>
-                $"{Tijdsweergave.Weekdag(o.Datum)} {Tijdsweergave.Datum(o.Datum)} ({o.Reden})")) + ".";
-        return melding;
     }
 
     private async Task VerwijderenAsync(int id)

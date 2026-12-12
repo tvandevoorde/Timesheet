@@ -31,6 +31,9 @@ public static class Tijdsweergave
     /// <summary>Datum voluit met weekdag (bv. "dinsdag 21 juli 2026").</summary>
     public static string LangeDatum(DateOnly datum) => datum.ToString("dddd d MMMM yyyy", Cultuur);
 
+    /// <summary>Weekdag en datum (bv. "dinsdag 03/02/2026").</summary>
+    public static string DagEnDatum(DateOnly datum) => $"{Weekdag(datum)} {Datum(datum)}";
+
     private const string IsoFormaat = "yyyy-MM-dd";
 
     /// <summary>Datum als yyyy-MM-dd, voor routes en datumvelden.</summary>

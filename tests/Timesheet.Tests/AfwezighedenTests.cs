@@ -69,7 +69,7 @@ public sealed class AfwezighedenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Equal(5, resultaat.Waarde!.Aangemaakt.Count);
         Assert.Equal([Zaterdag, Zaterdag.AddDays(1)], resultaat.Waarde.Overgeslagen.Select(o => o.Datum));
-        Assert.All(resultaat.Waarde.Overgeslagen, o => Assert.Equal("weekend", o.Reden));
+        Assert.All(resultaat.Waarde.Overgeslagen, o => Assert.True(o.IsWeekend));
         Assert.Equal(5, (await _afwezigheden.VanJaarAsync(2026)).Count);
     }
 
@@ -82,7 +82,7 @@ public sealed class AfwezighedenTests : IDisposable
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Equal([new DateOnly(2026, 7, 20), new DateOnly(2026, 7, 22)], resultaat.Waarde!.Aangemaakt);
         var overgeslagen = Assert.Single(resultaat.Waarde.Overgeslagen);
-        Assert.Equal((new DateOnly(2026, 7, 21), "Nationale feestdag"), (overgeslagen.Datum, overgeslagen.Reden));
+        Assert.Equal((new DateOnly(2026, 7, 21), "Nationale feestdag"), (overgeslagen.Datum, overgeslagen.FeestdagNaam));
     }
 
     private async Task AssertGeweigerdAsync(AfwezigheidInvoer invoer, params string[] verwachtInFout)
@@ -256,5 +256,18 @@ public sealed class AfwezighedenTests : IDisposable
 
         Assert.True(feestdagen2027.Max(f => f.Id) < feestdagen2026.Min(f => f.Id),
             "De feestdagen van 2027 hadden al aangemaakt moeten zijn bij het opvragen van de afwezigheden.");
+    }
+
+    [Fact]
+    public async Task Afwezigheid_op_een_latere_feestdag_blijft_aanpasbaar_zolang_de_datum_niet_wijzigt()
+    {
+        await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag));
+        await _feestdagen.ToevoegenAsync(Dinsdag, "Brugdag");
+        var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
+
+        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Dinsdag);
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        Assert.Equal(AfwezigheidSoort.Ziekte, Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Soort);
     }
 }

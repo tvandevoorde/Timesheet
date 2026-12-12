@@ -12,8 +12,11 @@ public record AfwezigheidInvoer(AfwezigheidSoort? Soort, DateOnly Van, DateOnly 
 
 public record AfwezigheidItem(int Id, DateOnly Datum, AfwezigheidSoort Soort, AfwezigheidDeel Deel);
 
-/// <summary>Een dag uit een periode waarop geen afwezigheid aangemaakt is, met de reden (weekend of feestdag).</summary>
-public record OvergeslagenDag(DateOnly Datum, string Reden);
+/// <summary>Een dag uit een periode waarop geen afwezigheid aangemaakt is: een weekenddag, of een feestdag met haar naam.</summary>
+public record OvergeslagenDag(DateOnly Datum, string? FeestdagNaam)
+{
+    public bool IsWeekend => FeestdagNaam is null;
+}
 
 public record AfwezigheidToevoeging(IReadOnlyList<DateOnly> Aangemaakt, IReadOnlyList<OvergeslagenDag> Overgeslagen);
 
@@ -21,8 +24,6 @@ public record AfwezigheidTotaal(AfwezigheidSoort Soort, decimal Dagen);
 
 public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
 {
-    /// <summary>De reden van een overgeslagen dag op zaterdag of zondag; bij een feestdag is de reden de naam van de feestdag.</summary>
-    public const string Weekend = "weekend";
 
     private const string SoortVerplicht = "Kies een soort afwezigheid.";
     private const string AfwezigheidBestaatNiet = "Deze afwezigheid bestaat niet (meer).";
@@ -58,19 +59,22 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return Resultaat<AfwezigheidToevoeging>.Ok(new AfwezigheidToevoeging(dagen, overgeslagen));
     }
 
-    /// <summary>Wijzigt soort en datum van één afwezigheid; dezelfde regels als bij een losse dag.</summary>
+    /// <summary>
+    /// Wijzigt soort en datum van één afwezigheid. Een nieuwe datum volgt de regels van een losse dag; blijft de datum gelijk,
+    /// dan mag dat ook als er intussen een feestdag op die dag staat (plan.md §5.3: bestaande afwezigheden blijven bestaan).
+    /// </summary>
     public async Task<Resultaat> AanpassenAsync(int id, AfwezigheidSoort? soort, DateOnly datum)
     {
         if (soort is null)
             return Resultaat.Mislukt([SoortVerplicht]);
-        var (_, overgeslagen) = await WerkdagenAsync(datum, datum);
-        if (overgeslagen is [var geenWerkdag])
-            return Resultaat.Mislukt([GeenWerkdag(geenWerkdag)]);
 
         await using var db = await contextFactory.CreateDbContextAsync();
         var afwezigheid = await db.Afwezigheden.FindAsync(id);
         if (afwezigheid is null)
             return Resultaat.Mislukt([AfwezigheidBestaatNiet]);
+
+        if (afwezigheid.Datum != datum && (await WerkdagenAsync(datum, datum)).Overgeslagen is [var geenWerkdag])
+            return Resultaat.Mislukt([GeenWerkdag(geenWerkdag)]);
 
         var fouten = await ConflictenAsync(db, [datum], behalveId: id);
         if (fouten.Count > 0)
@@ -98,16 +102,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// <summary>Het aantal afwezige dagen per soort in een jaar (halve dag = 0,5), in de volgorde Ziekte, Verlof, Opleiding.</summary>
     public async Task<IReadOnlyList<AfwezigheidTotaal>> TotalenAsync(int jaar)
     {
-        if (!Kalenderjaar.IsGeldig(jaar))
-            return [];
-        var van = Kalenderjaar.EersteDag(jaar);
-        var tot = Kalenderjaar.LaatsteDag(jaar);
-        await using var db = await contextFactory.CreateDbContextAsync();
-        var afwezigheden = await db.Afwezigheden
-            .Where(a => a.Datum >= van && a.Datum <= tot)
-            .Select(a => new { a.Soort, a.Deel })
-            .ToListAsync();
-        return afwezigheden
+        return (await VanJaarAsync(jaar))
             .GroupBy(a => a.Soort)
             .OrderBy(g => g.Key)
             .Select(g => new AfwezigheidTotaal(g.Key, g.Sum(a => AfwezigheidRegels.Dagen(a.Deel))))
@@ -124,12 +119,12 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var afwezigheden = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId);
         if (afwezigheden.Count > 0)
             fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ",
-                afwezigheden.OrderBy(a => a.Key).Select(a => $"{DagInhoud.Dag(a.Key)} ({Afwezigheidsweergave.Naam(a.Value)})")) + ".");
+                afwezigheden.OrderBy(a => a.Key).Select(a => $"{Tijdsweergave.DagEnDatum(a.Key)} ({Afwezigheidsweergave.Naam(a.Value)})")) + ".");
 
         var registraties = await DagInhoud.RegistratiesAsync(db, dagen);
         if (registraties.Count > 0)
             fouten.Add("Op deze dag(en) staan registraties; verwijder of verplaats die eerst: " + string.Join("; ",
-                registraties.OrderBy(r => r.Key).Select(r => $"{DagInhoud.Dag(r.Key)}: {string.Join(", ", r.Value)}")) + ".");
+                registraties.OrderBy(r => r.Key).Select(r => $"{Tijdsweergave.DagEnDatum(r.Key)}: {string.Join(", ", r.Value)}")) + ".");
         return fouten;
     }
 
@@ -157,7 +152,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         for (var datum = van; datum <= tot; datum = datum.AddDays(1))
         {
             if (TePresterenBerekening.IsWeekend(datum))
-                overgeslagen.Add(new OvergeslagenDag(datum, Weekend));
+                overgeslagen.Add(new OvergeslagenDag(datum, FeestdagNaam: null));
             else if (feestdagen.TryGetValue(datum, out var feestdag))
                 overgeslagen.Add(new OvergeslagenDag(datum, feestdag));
             else
@@ -167,8 +162,8 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     }
 
     private static string GeenWerkdag(OvergeslagenDag dag) =>
-        $"Op {Tijdsweergave.Weekdag(dag.Datum)} {Tijdsweergave.Datum(dag.Datum)} kan geen afwezigheid ingevoerd worden: " +
-        (dag.Reden == Weekend ? "het is weekend." : $"het is een feestdag ({dag.Reden}).");
+        $"Op {Tijdsweergave.DagEnDatum(dag.Datum)} kan geen afwezigheid ingevoerd worden: " +
+        (dag.IsWeekend ? "het is weekend." : $"het is een feestdag ({dag.FeestdagNaam}).");
 
     /// <summary>De afwezigheden van een jaar, gesorteerd op datum; genereert de feestdagen van het jaar bij het eerste gebruik.</summary>
     public async Task<IReadOnlyList<AfwezigheidItem>> VanJaarAsync(int jaar)
