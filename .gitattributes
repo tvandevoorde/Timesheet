@@ -1,0 +1,4 @@
+# Shellscripts en serverconfiguratie draaien op Linux: altijd LF, ook bij een checkout op Windows.
+*.sh text eol=lf
+deploy/** text eol=lf
+.github/** text eol=lf

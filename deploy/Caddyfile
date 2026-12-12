@@ -1,0 +1,15 @@
+# Caddy haalt en vernieuwt het Let's Encrypt-certificaat automatisch en stuurt http door naar https.
+# Het geeft X-Forwarded-For en X-Forwarded-Proto mee en laat WebSockets (Blazor Server) door.
+<domein> {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:5000
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

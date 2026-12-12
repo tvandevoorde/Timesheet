@@ -1,0 +1,51 @@
+[Unit]
+Description=Timesheet (Blazor Server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=timesheet
+Group=timesheet
+WorkingDirectory=/opt/timesheet/current
+ExecStart=/opt/timesheet/current/Timesheet.Web
+Restart=always
+RestartSec=5
+SyslogIdentifier=timesheet
+
+# Google-gegevens en toegelaten e-mailadressen (alleen leesbaar voor root; systemd leest het vóór het wisselen van gebruiker).
+EnvironmentFile=/etc/timesheet/timesheet.env
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
+Environment=Timesheet__DatabankPad=/var/lib/timesheet/timesheet.db
+Environment=Timesheet__SleutelMap=/var/lib/timesheet/keys
+Environment=DOTNET_NOLOGO=true
+
+# /var/lib/timesheet: databank en sleutels, alleen voor de service.
+StateDirectory=timesheet
+StateDirectoryMode=0700
+UMask=0077
+
+# Afscherming
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

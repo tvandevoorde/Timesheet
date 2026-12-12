@@ -38,7 +38,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+// Geen UseHttpsRedirection: Caddy stuurt http door naar https, en de health check spreekt de app lokaal over http aan.
 
 app.UseAuthentication();
 app.UseAuthorization();

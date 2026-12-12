@@ -1,0 +1,101 @@
+name: Publiceren
+
+# Alleen manueel: Actions → Publiceren → Run workflow (kies de branch of tag).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Nooit twee publicaties tegelijk.
+concurrency:
+  group: productie
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  testen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Bouwen
+        run: dotnet build Timesheet.slnx
+
+      - name: Unit tests
+        run: dotnet test tests/Timesheet.Tests --no-build
+
+      - name: Chromium voor de E2E-tests
+        run: pwsh tests/Timesheet.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
+
+      - name: E2E-tests
+        run: dotnet test tests/Timesheet.E2E --no-build
+        env:
+          TIMESHEET_E2E_SCREENSHOTS: ${{ runner.temp }}/e2e-screenshots
+
+      - name: Screenshots bij een fout
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/e2e-screenshots
+          if-no-files-found: ignore
+
+  publiceren:
+    needs: testen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: productie
+      url: https://<domein>
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Self-contained publiceren (linux-x64)
+        run: >
+          dotnet publish src/Timesheet.Web
+          --configuration Release
+          --runtime linux-x64
+          --self-contained true
+          --output publish
+
+      - name: SSH klaarzetten
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Uploaden en activeren
+        env:
+          DOEL: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          release="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::12}"
+          echo "Release: $release"
+          tar -czf - -C publish . \
+            | ssh -o StrictHostKeyChecking=yes "$DOEL" \
+                "mkdir /opt/timesheet/releases/$release && tar -xzf - -C /opt/timesheet/releases/$release"
+          ssh -o StrictHostKeyChecking=yes "$DOEL" "sudo /usr/local/bin/timesheet-activeer $release"
+
+      - name: Controle via HTTPS
+        run: curl -fsS --retry 5 --retry-delay 3 https://<domein>/health
+
+      - name: SSH-sleutel wissen
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
