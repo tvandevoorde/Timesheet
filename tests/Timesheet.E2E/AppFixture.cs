@@ -15,6 +15,9 @@ public sealed class AppFixture : IAsyncLifetime
     private IPlaywright? _playwright;
     private readonly string _werkmap = Path.Combine(Path.GetTempPath(), "timesheet-e2e-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>Het e-mailadres waarmee de tests aanmelden; het enige dat toegelaten is.</summary>
+    public const string ToegelatenEmail = "e2e@timesheet.test";
+
     public string BasisUrl { get; private set; } = "";
     public IBrowser Browser { get; private set; } = null!;
     public string ScreenshotMap { get; } =
@@ -36,6 +39,9 @@ public sealed class AppFixture : IAsyncLifetime
         start.Environment["ASPNETCORE_URLS"] = BasisUrl;
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         start.Environment["Timesheet__DatabankPad"] = Path.Combine(_werkmap, "timesheet.db");
+        // Aanmelden zonder Google: alleen in Development en alleen met deze expliciete instelling.
+        start.Environment["Authenticatie__TestLogin"] = "true";
+        start.Environment["Authenticatie__ToegelatenEmails__0"] = ToegelatenEmail;
 
         _app = Process.Start(start) ?? throw new InvalidOperationException("Kon de webapp niet starten.");
         _app.BeginOutputReadLine();
@@ -46,11 +52,19 @@ public sealed class AppFixture : IAsyncLifetime
         Browser = await _playwright.Chromium.LaunchAsync(new() { Headless = true });
     }
 
-    public async Task<IPage> NieuwePaginaAsync()
+    /// <summary>Een nieuwe browsersessie, standaard al aangemeld met het toegelaten e-mailadres.</summary>
+    public async Task<IPage> NieuwePaginaAsync(bool aangemeld = true)
     {
         var context = await Browser.NewContextAsync(new() { BaseURL = BasisUrl, Locale = "nl-BE" });
-        return await context.NewPageAsync();
+        var pagina = await context.NewPageAsync();
+        if (aangemeld)
+            await TestAanmeldenAsync(pagina, ToegelatenEmail);
+        return pagina;
     }
+
+    /// <summary>Meldt aan via de test-login, zonder Google.</summary>
+    public static async Task TestAanmeldenAsync(IPage pagina, string email) =>
+        await pagina.GotoAsync("/aanmelden/test?email=" + Uri.EscapeDataString(email));
 
     public Task ScreenshotAsync(IPage pagina, string naam) =>
         pagina.ScreenshotAsync(new() { Path = Path.Combine(ScreenshotMap, naam + ".png"), FullPage = true });
@@ -93,7 +107,7 @@ public sealed class AppFixture : IAsyncLifetime
                 throw new InvalidOperationException($"De webapp stopte met exitcode {_app.ExitCode}.");
             try
             {
-                var antwoord = await http.GetAsync(BasisUrl);
+                var antwoord = await http.GetAsync(BasisUrl + "/health");
                 if (antwoord.StatusCode == HttpStatusCode.OK)
                     return;
             }

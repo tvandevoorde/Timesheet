@@ -17,7 +17,7 @@ en ziet dat in één jaaroverzicht met per dag en per maand `gepresteerd/te pres
 
 **Buiten scope (mogelijke uitbreidingen)**
 
-- Export (Excel/PDF), facturatie, uurtarieven, live timer, meerdere gebruikers/login.
+- Export (Excel/PDF), facturatie, uurtarieven, live timer, meerdere gebruikers met eigen gegevens.
 
 ## 2. Technische keuzes
 
@@ -26,9 +26,11 @@ en ziet dat in één jaaroverzicht met per dag en per maand `gepresteerd/te pres
 | Framework | .NET 11 (SDK 11.0.101 is geïnstalleerd) |
 | UI | Blazor Web App, render mode Interactive Server |
 | Data | EF Core 11 met `Microsoft.EntityFrameworkCore.Sqlite`, code-first migraties |
-| Databankbestand | `%LOCALAPPDATA%\Timesheet\timesheet.db`; map wordt aangemaakt bij opstart |
+| Databankbestand | `Timesheet:DatabankPad`, standaard `%LOCALAPPDATA%\Timesheet\timesheet.db`; map wordt aangemaakt bij opstart |
 | Migraties | Automatisch toegepast bij opstart (`Database.Migrate()`) |
-| Gebruikers | Eén gebruiker, geen authenticatie |
+| Gebruikers | Eén eigenaar, gedeelde gegevens. Aanmelden met Google; alleen de e-mailadressen in `Authenticatie:ToegelatenEmails` komen binnen. Login-cookie 30 dagen glijdend; sleutels in `Timesheet:SleutelMap` (standaard `keys` naast de databank). `/health` is publiek. |
+| Test-login | `Authenticatie:TestLogin` alleen in Development, voor de E2E-tests; in elke andere omgeving start de app niet. |
+| Hosting | Self-contained `linux-x64` achter Caddy (HTTPS) op Ubuntu; zie `deploy/README.md`. |
 | Taal/cultuur | UI in het Nederlands, cultuur `nl-BE`, datums `dd/MM/yyyy` |
 | Tests | xUnit |
 | Tijdrekening | Intern alles in **hele minuten** (`int`); tonen als `uu:mm` (uren mogen > 24, bv. `152:30`) |

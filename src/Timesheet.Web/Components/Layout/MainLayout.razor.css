@@ -30,6 +30,19 @@
     text-decoration: underline;
 }
 
+.aangemeld {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-size: 0.85rem;
+    color: #9ca3af;
+}
+
+.aangemeld button {
+    padding: 0.15rem 0.6rem;
+}
+
 main {
     flex: 1 0 auto;
     padding: 1rem 1.25rem;

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core;
 using Timesheet.Core.Data;
 using Timesheet.Web.Components;
+using Timesheet.Web.Toegang;
 
 var cultuur = CultureInfo.GetCultureInfo("nl-BE");
 CultureInfo.DefaultThreadCurrentCulture = cultuur;
@@ -12,11 +13,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 var databankPad = builder.Configuration["Timesheet:DatabankPad"]
     ?? TimesheetServiceCollectionExtensions.StandaardDatabankPad();
-Directory.CreateDirectory(Path.GetDirectoryName(databankPad)!);
+var dataMap = Path.GetDirectoryName(databankPad)!;
+Directory.CreateDirectory(dataMap);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddTimesheetCore(databankPad);
+builder.VoegAanmeldingToe(builder.Configuration["Timesheet:SleutelMap"] ?? Path.Combine(dataMap, "keys"));
 
 var app = builder.Build();
 
@@ -27,6 +30,8 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
+// Achter Caddy: het echte schema (https) en IP-adres komen uit de X-Forwarded-headers.
+app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -35,7 +40,12 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
-app.MapStaticAssets();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapStaticAssets().AllowAnonymous();
+app.MapAanmelding();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

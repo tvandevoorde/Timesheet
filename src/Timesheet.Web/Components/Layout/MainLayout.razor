@@ -2,15 +2,25 @@
 
 <nav class="menubalk">
     <span class="app-naam">Timesheet</span>
-    <NavLink href="" Match="NavLinkMatch.All">Jaaroverzicht</NavLink>
-    <NavLink href="registraties">Registraties</NavLink>
-    <NavLink href="afwezigheden">Afwezigheden</NavLink>
-    <span class="menu-groep">
-        Instellingen:
-        <NavLink href="instellingen/klanten">Klanten</NavLink>
-        <NavLink href="instellingen/feestdagen">Feestdagen</NavLink>
-        <NavLink href="instellingen/algemeen">Algemeen</NavLink>
-    </span>
+    <AuthorizeView>
+        <Authorized>
+            <NavLink href="" Match="NavLinkMatch.All">Jaaroverzicht</NavLink>
+            <NavLink href="registraties">Registraties</NavLink>
+            <NavLink href="afwezigheden">Afwezigheden</NavLink>
+            <span class="menu-groep">
+                Instellingen:
+                <NavLink href="instellingen/klanten">Klanten</NavLink>
+                <NavLink href="instellingen/feestdagen">Feestdagen</NavLink>
+                <NavLink href="instellingen/algemeen">Algemeen</NavLink>
+            </span>
+            @* Een gewoon formulier (geen Blazor-event): afmelden wist de cookie via een HTTP-verzoek. *@
+            <form class="aangemeld" method="post" action="afmelden" data-enhance="false">
+                <AntiforgeryToken />
+                <span>@context.User.Identity?.Name</span>
+                <button type="submit" class="secundair">Afmelden</button>
+            </form>
+        </Authorized>
+    </AuthorizeView>
 </nav>
 
 @* data-interactief: laat end-to-end tests wachten tot de pagina interactief is. *@

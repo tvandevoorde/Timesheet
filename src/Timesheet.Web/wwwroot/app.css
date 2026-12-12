@@ -145,6 +145,16 @@ a.knop {
 }
 
 a.knop.secundair { background: #fff; color: #1f2937; }
+a.knop:not(.secundair) { background: #1f2937; color: #fff; }
+
+.aanmeldkader {
+    max-width: 26rem;
+    margin: 3rem auto;
+    padding: 1.5rem;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+}
 
 .jaarnavigatie { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .actief-jaar { font-size: 1.5rem; font-weight: 700; }

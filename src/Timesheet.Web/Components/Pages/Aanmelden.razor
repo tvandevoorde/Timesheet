@@ -1,0 +1,25 @@
+@page "/aanmelden"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using Timesheet.Core.Toegang
+@inject ToegangsConfiguratie Toegang
+
+<PageTitle>Aanmelden</PageTitle>
+
+<section class="aanmeldkader">
+    <h1>Aanmelden</h1>
+    <p>Meld je aan om je timesheet te openen.</p>
+    @if (Toegang.HeeftGoogle)
+    {
+        <a class="knop" href="@($"aanmelden/google?returnUrl={Uri.EscapeDataString(ReturnUrl ?? "/")}")">Aanmelden met Google</a>
+    }
+    else
+    {
+        <p class="hulptekst">Google-aanmelding is niet ingesteld; alleen de test-login is actief.</p>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+}
