@@ -25,7 +25,7 @@
     <a href="@Link(_datum.AddDays(-1))" class="knop secundair">◀ Vorige dag</a>
     <input type="date" aria-label="Datum" value="@Tijdsweergave.IsoDatum(_datum)" @onchange="DatumGekozen" />
     <a href="@Link(_datum.AddDays(1))" class="knop secundair">Volgende dag ▶</a>
-    <span class="actieve-dag">@_datum.ToString("dddd d MMMM yyyy", Tijdsweergave.Cultuur)</span>
+    <span class="actieve-dag">@Tijdsweergave.LangeDatum(_datum)</span>
 </nav>
 
 @if (!_geladen)
@@ -34,7 +34,7 @@
     return;
 }
 
-@if (_dagTotaal?.Dag.Feestdag is { } feestdag)
+@if (_dagTotaal?.Dag.FeestdagNaam is { } feestdag)
 {
     <p class="melding feestdag" role="status">
         Deze dag is een feestdag: <strong>@feestdag</strong>. Er zijn geen te presteren uren; registreren mag wel.

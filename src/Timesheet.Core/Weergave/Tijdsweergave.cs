@@ -25,6 +25,12 @@ public static class Tijdsweergave
     /// <summary>Datum als dd/MM/yyyy, ongeacht de cultuur van de thread.</summary>
     public static string Datum(DateOnly datum) => datum.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
+    /// <summary>De volledige naam van de weekdag (bv. "dinsdag").</summary>
+    public static string Weekdag(DateOnly datum) => datum.ToString("dddd", Cultuur);
+
+    /// <summary>Datum voluit met weekdag (bv. "dinsdag 21 juli 2026").</summary>
+    public static string LangeDatum(DateOnly datum) => datum.ToString("dddd d MMMM yyyy", Cultuur);
+
     private const string IsoFormaat = "yyyy-MM-dd";
 
     /// <summary>Datum als yyyy-MM-dd, voor routes en datumvelden.</summary>

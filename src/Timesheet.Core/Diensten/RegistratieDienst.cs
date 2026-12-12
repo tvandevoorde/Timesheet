@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Feestdagen;
 using Timesheet.Core.Weergave;
 
 namespace Timesheet.Core.Diensten;
@@ -24,8 +25,11 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
 {
     private const string RegistratieBestaatNiet = "Deze registratie bestaat niet (meer).";
 
+    /// <summary>De registraties van een dag; de feestdagen van dat jaar worden daarbij gegenereerd als dat nog niet gebeurd is.</summary>
     public async Task<IReadOnlyList<RegistratieItem>> VanDagAsync(DateOnly datum)
     {
+        _ = await FeestdagGeneratie.InPeriodeAsync(contextFactory, datum, datum);
+
         await using var db = await contextFactory.CreateDbContextAsync();
         var registraties = await db.Registraties
             .Where(r => r.Datum == datum)

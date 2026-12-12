@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
+using Timesheet.Core.Domein;
 using Timesheet.Core.Feestdagen;
 
 namespace Timesheet.Core.Diensten;
@@ -19,7 +20,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
 {
     public async Task<Jaaroverzicht> BerekenAsync(int jaar)
     {
-        var (klanten, dagen) = await BerekenDagenAsync(new DateOnly(jaar, 1, 1), new DateOnly(jaar, 12, 31));
+        var (klanten, dagen) = await BerekenDagenAsync(Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar));
 
         var maanden = dagen
             .GroupBy(d => d.Datum.Month)
@@ -43,12 +44,10 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
     /// <summary>Per dag van de periode de zichtbare klanten met gepresteerde en te presteren minuten.</summary>
     private async Task<(List<OverzichtKlant> Klanten, List<DagOverzicht> Dagen)> BerekenDagenAsync(DateOnly van, DateOnly tot)
     {
-        await using var db = await contextFactory.CreateDbContextAsync();
-        await FeestdagGeneratie.ZorgVoorJarenAsync(db, van, tot);
+        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, van, tot))
+            .ToDictionary(f => f.Datum, f => f.Naam);
 
-        var feestdagen = await db.Feestdagen
-            .Where(f => f.Datum >= van && f.Datum <= tot)
-            .ToDictionaryAsync(f => f.Datum, f => f.Naam);
+        await using var db = await contextFactory.CreateDbContextAsync();
 
         var klanten = await db.Klanten
             .OrderBy(k => k.Code)
@@ -72,15 +71,15 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
         var dagen = new List<DagOverzicht>();
         for (var datum = van; datum <= tot; datum = datum.AddDays(1))
         {
-            var feestdag = feestdagen.GetValueOrDefault(datum);
+            var feestdagNaam = feestdagen.GetValueOrDefault(datum);
             var klantDagen = klanten
                 .Select(k => new KlantDag(
                     k.Id,
                     gepresteerdeMinuten.GetValueOrDefault((k.Id, datum)),
-                    TePresterenBerekening.Basis(regelingen[k.Id], datum, isFeestdag: feestdag is not null)))
+                    TePresterenBerekening.Basis(regelingen[k.Id], datum, isFeestdag: feestdagNaam is not null)))
                 .Where(r => TePresterenBerekening.IsZichtbaar(r.GepresteerdeMinuten, r.TePresterenMinuten))
                 .ToList();
-            dagen.Add(new DagOverzicht(datum, TePresterenBerekening.IsWeekend(datum), datum == vandaag, feestdag, klantDagen));
+            dagen.Add(new DagOverzicht(datum, TePresterenBerekening.IsWeekend(datum), datum == vandaag, feestdagNaam, klantDagen));
         }
 
         return (klanten, dagen);

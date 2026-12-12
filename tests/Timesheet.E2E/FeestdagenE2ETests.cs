@@ -111,4 +111,27 @@ public sealed class FeestdagenE2ETests(AppFixture app) : IClassFixture<AppFixtur
         await Expect(pagina.Locator(".dagtotaal .regel")).ToHaveTextAsync("AC 3:00/0:00");
         await app.ScreenshotAsync(pagina, "feestdagen-4-registraties");
     }
+
+    [Fact]
+    public async Task Jaarnavigatie_van_de_feestdagen_blijft_binnen_de_geldige_jaren()
+    {
+        var pagina = await app.NieuwePaginaAsync();
+        var rijen = pagina.Locator("table.feestdagen tbody tr");
+        var jaarlinks = pagina.Locator(".jaarnavigatie a");
+
+        // Het laatste geldige jaar werkt, maar heeft geen volgend jaar
+        await AppFixture.OpenAsync(pagina, "/instellingen/feestdagen/9999");
+        await Expect(rijen).ToHaveCountAsync(10);
+        await Expect(jaarlinks).ToHaveTextAsync(["◀ 9998"]);
+
+        // Het eerste geldige jaar werkt, maar heeft geen vorig jaar
+        await AppFixture.OpenAsync(pagina, "/instellingen/feestdagen/1");
+        await Expect(rijen).ToHaveCountAsync(10);
+        await Expect(jaarlinks).ToHaveTextAsync(["2 ▶"]);
+
+        // Een ongeldig jaar meldt dat, en linkt niet verder naar nog een ongeldig jaar
+        await AppFixture.OpenAsync(pagina, "/instellingen/feestdagen/10000");
+        await Expect(pagina.Locator(".lege-toestand")).ToContainTextAsync("10000 is geen geldig jaar.");
+        await Expect(jaarlinks).ToHaveTextAsync(["◀ 9999"]);
+    }
 }

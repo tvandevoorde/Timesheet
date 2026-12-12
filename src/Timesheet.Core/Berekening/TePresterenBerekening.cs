@@ -9,8 +9,11 @@ public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int Week
 public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
 
 /// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
-/// <param name="Feestdag">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
-public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, string? Feestdag, IReadOnlyList<KlantDag> Klanten);
+/// <param name="FeestdagNaam">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
+public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, string? FeestdagNaam, IReadOnlyList<KlantDag> Klanten)
+{
+    public bool IsFeestdag => FeestdagNaam is not null;
+}
 
 /// <summary>Maandtotaal van één klant.</summary>
 public record KlantTotaal(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
