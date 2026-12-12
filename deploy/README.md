@@ -34,8 +34,11 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 ### 3. Deploy-sleutel (op je eigen pc, PowerShell)
 
 ```powershell
-ssh-keygen -t ed25519 -f "$HOME\.ssh\timesheet-deploy" -N '""' -C github-deploy
+ssh-keygen -t ed25519 -f "$HOME\.ssh\timesheet-deploy" -C github-deploy
 ```
+
+Druk bij *Enter passphrase* en *Enter same passphrase again* gewoon op Enter: GitHub Actions kan geen sleutel met
+wachtwoord gebruiken. (Geef in PowerShell geen `-N '""'` mee: dat wordt het wachtwoord `""`.)
 
 De publieke sleutel gaat naar de server, de private naar GitHub. Bewaar de private sleutel verder nergens.
 
