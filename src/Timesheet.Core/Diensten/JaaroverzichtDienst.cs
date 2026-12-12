@@ -67,19 +67,28 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
             .GroupBy(r => (r.KlantId, r.Datum))
             .ToDictionary(g => g.Key, g => TePresterenBerekening.GepresteerdeMinuten(g.Select(r => (r.Start, r.Stop))));
 
+        var afwezigheden = (await db.Afwezigheden
+                .Where(a => a.Datum >= van && a.Datum <= tot && a.Deel == AfwezigheidDeel.HeleDag)
+                .Select(a => new { a.Datum, a.Soort })
+                .ToListAsync())
+            .ToDictionary(a => a.Datum, a => a.Soort);
+
         var vandaag = klok.Vandaag();
         var dagen = new List<DagOverzicht>();
         for (var datum = van; datum <= tot; datum = datum.AddDays(1))
         {
             var feestdagNaam = feestdagen.GetValueOrDefault(datum);
+            AfwezigheidSoort? afwezigheid = afwezigheden.TryGetValue(datum, out var soort) ? soort : null;
             var klantDagen = klanten
                 .Select(k => new KlantDag(
                     k.Id,
                     gepresteerdeMinuten.GetValueOrDefault((k.Id, datum)),
-                    TePresterenBerekening.Basis(regelingen[k.Id], datum, isFeestdag: feestdagNaam is not null)))
+                    TePresterenBerekening.TePresteren(
+                        TePresterenBerekening.Basis(regelingen[k.Id], datum, isFeestdag: feestdagNaam is not null),
+                        heleDagAfwezig: afwezigheid is not null)))
                 .Where(r => TePresterenBerekening.IsZichtbaar(r.GepresteerdeMinuten, r.TePresterenMinuten))
                 .ToList();
-            dagen.Add(new DagOverzicht(datum, TePresterenBerekening.IsWeekend(datum), datum == vandaag, feestdagNaam, klantDagen));
+            dagen.Add(new DagOverzicht(datum, TePresterenBerekening.IsWeekend(datum), datum == vandaag, feestdagNaam, afwezigheid, klantDagen));
         }
 
         return (klanten, dagen);

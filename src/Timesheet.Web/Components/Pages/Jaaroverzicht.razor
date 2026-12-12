@@ -50,6 +50,12 @@ else
                                         {
                                             <span class="label label-feestdag" title="@feestdag">Feestdag</span>
                                         }
+                                        @if (dag.Afwezigheid is { } afwezigheid)
+                                        {
+                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk. *@
+                                            <span class="label label-afwezigheid @afwezigheid.ToString().ToLowerInvariant()"
+                                                  title="@Afwezigheidsweergave.Naam(afwezigheid)">@Afwezigheidsweergave.Label(afwezigheid)</span>
+                                        }
                                         @foreach (var klantDag in dag.Klanten)
                                         {
                                             <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"

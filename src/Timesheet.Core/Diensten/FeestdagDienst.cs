@@ -39,24 +39,21 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     }
 
     /// <summary>
-    /// Wat er op de dag van een nieuwe feestdag al staat (plan.md §5.3): dat blijft bestaan, maar de te presteren uren worden 0.
-    /// Afwezigheden volgen in ticket 06.
+    /// Wat er op de dag van een nieuwe feestdag al staat (plan.md §5.3): registraties en afwezigheden blijven bestaan,
+    /// maar de te presteren uren worden 0.
     /// </summary>
     private static async Task<List<string>> WaarschuwingenAsync(TimesheetDbContext db, DateOnly datum)
     {
-        var registraties = (await db.Registraties
-                .Where(r => r.Datum == datum)
-                .Select(r => new { r.Start, r.Stop, r.Omschrijving, KlantCode = r.Project.Klant.Code })
-                .ToListAsync())
-            .OrderBy(r => r.Start)
-            .Select(r => $"{r.KlantCode} {Tijdsweergave.Tijd(r.Start)}–{Tijdsweergave.Tijd(r.Stop)} {r.Omschrijving}")
-            .ToList();
-        if (registraties.Count == 0)
-            return [];
-        return [
-            $"Op {Tijdsweergave.Datum(datum)} staan al registraties: {string.Join("; ", registraties)}. " +
-            "Die blijven bestaan en tellen mee als gepresteerde uren; er zijn die dag geen te presteren uren meer."
-        ];
+        var waarschuwingen = new List<string>();
+        if ((await DagInhoud.RegistratiesAsync(db, [datum])).GetValueOrDefault(datum) is { } registraties)
+            waarschuwingen.Add(
+                $"Op {Tijdsweergave.Datum(datum)} staan al registraties: {string.Join("; ", registraties)}. " +
+                "Die blijven bestaan en tellen mee als gepresteerde uren; er zijn die dag geen te presteren uren meer.");
+        if ((await DagInhoud.AfwezighedenAsync(db, [datum])).TryGetValue(datum, out var soort))
+            waarschuwingen.Add(
+                $"Op {Tijdsweergave.Datum(datum)} staat al een afwezigheid ({Afwezigheidsweergave.Naam(soort)}). " +
+                "Die blijft bestaan; verwijder ze op het afwezigheidsscherm als ze niet meer nodig is.");
+        return waarschuwingen;
     }
 
     public async Task<Resultaat> AanpassenAsync(int id, DateOnly datum, string naam)

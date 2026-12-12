@@ -11,6 +11,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
     public DbSet<Registratie> Registraties => Set<Registratie>();
     public DbSet<Feestdag> Feestdagen => Set<Feestdag>();
     public DbSet<FeestdagJaar> FeestdagJaren => Set<FeestdagJaar>();
+    public DbSet<Afwezigheid> Afwezigheden => Set<Afwezigheid>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +56,17 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             feestdag.ToTable("Feestdagen");
             feestdag.Property(f => f.Naam).HasMaxLength(FeestdagRegels.MaxNaamLengte);
             feestdag.HasIndex(f => f.Datum).IsUnique();
+        });
+
+        modelBuilder.Entity<Afwezigheid>(afwezigheid =>
+        {
+            afwezigheid.ToTable("Afwezigheden");
+            afwezigheid.Property(a => a.Soort).HasConversion<string>().HasMaxLength(20);
+            afwezigheid.Property(a => a.Deel).HasConversion<string>().HasMaxLength(20);
+            afwezigheid.HasOne(a => a.Klant).WithMany().HasForeignKey(a => a.KlantId)
+                .OnDelete(DeleteBehavior.Restrict);
+            // Vangnet voor "per dag één hele dag, per daghelft één afwezigheid"; de dienst valideert de rest.
+            afwezigheid.HasIndex(a => new { a.Datum, a.Deel }).IsUnique();
         });
 
         modelBuilder.Entity<FeestdagJaar>(jaar =>

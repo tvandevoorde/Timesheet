@@ -1,6 +1,234 @@
 @page "/afwezigheden"
+@page "/afwezigheden/{Jaar:int}"
+@using Timesheet.Core
+@using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
+@using Timesheet.Core.Weergave
+@inject AfwezigheidDienst AfwezigheidDienst
+@inject TimeProvider Klok
 
-<PageTitle>Afwezigheden</PageTitle>
+<PageTitle>Afwezigheden @_jaar</PageTitle>
 
 <h1>Afwezigheden</h1>
-<p>Het afwezigheidsscherm volgt in een volgende stap.</p>
+
+<nav class="jaarnavigatie" aria-label="Jaarnavigatie">
+    @if (Kalenderjaar.IsGeldig(_jaar - 1))
+    {
+        <a href="afwezigheden/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    }
+    <span class="actief-jaar">@_jaar</span>
+    @if (Kalenderjaar.IsGeldig(_jaar + 1))
+    {
+        <a href="afwezigheden/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+    }
+</nav>
+
+@if (_ongeldigJaar)
+{
+    <p class="lege-toestand">@_jaar is geen geldig jaar. <a href="afwezigheden">Naar dit jaar</a></p>
+    return;
+}
+
+@if (!_geladen)
+{
+    <p>Laden…</p>
+    return;
+}
+
+<section class="formulier">
+    <h2>@(_bewerkId is null ? "Nieuwe afwezigheid" : "Afwezigheid aanpassen")</h2>
+    <label>
+        Soort
+        <select @bind="_soort">
+            <option value="">Kies een soort</option>
+            @foreach (var soort in Enum.GetValues<AfwezigheidSoort>())
+            {
+                <option value="@soort">@Afwezigheidsweergave.Naam(soort)</option>
+            }
+        </select>
+    </label>
+    @if (_bewerkId is null)
+    {
+        <label>
+            Van
+            <input type="date" @bind="_van" @bind:after="VanGewijzigd" />
+        </label>
+        <label>
+            Tot
+            <input type="date" @bind="_tot" />
+        </label>
+    }
+    else
+    {
+        <label>
+            Datum
+            <input type="date" @bind="_van" />
+        </label>
+    }
+    <div class="acties volle-breedte">
+        <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Afwezigheid toevoegen" : "Afwezigheid opslaan")</button>
+        @if (_bewerkId is not null)
+        {
+            <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
+        }
+    </div>
+    <p class="volle-breedte hulptekst">Een afwezigheid geldt voor de hele dag en voor alle klanten. Een periode slaat weekends en feestdagen over.</p>
+    <Foutenlijst Fouten="_fouten" />
+    @if (_melding is not null)
+    {
+        <p class="volle-breedte melding" role="status">@_melding</p>
+    }
+</section>
+
+<section class="afwezigheid-totalen" aria-label="Totaal per soort">
+    @if (_totalen.Count == 0)
+    {
+        <span>Geen afwezigheden in @_jaar.</span>
+    }
+    @foreach (var totaal in _totalen)
+    {
+        <span class="totaal">
+            <span class="label label-afwezigheid @Klasse(totaal.Soort)">@Afwezigheidsweergave.Naam(totaal.Soort)</span>
+            @Afwezigheidsweergave.Dagen(totaal.Dagen)
+        </span>
+    }
+</section>
+
+@if (_afwezigheden.Count > 0)
+{
+    <table class="lijst afwezigheden">
+        <thead>
+            <tr><th>Datum</th><th>Dag</th><th>Soort</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var afwezigheid in _afwezigheden)
+            {
+                <tr class="@(_bewerkId == afwezigheid.Id ? "in-bewerking" : null)">
+                    <td>@Tijdsweergave.Datum(afwezigheid.Datum)</td>
+                    <td>@Tijdsweergave.Weekdag(afwezigheid.Datum)</td>
+                    <td><span class="label label-afwezigheid @Klasse(afwezigheid.Soort)">@Afwezigheidsweergave.Naam(afwezigheid.Soort)</span></td>
+                    <td class="rij-acties">
+                        @if (_verwijderId == afwezigheid.Id)
+                        {
+                            <span class="bevestiging">Verwijderen?</span>
+                            <button class="gevaar" @onclick="() => VerwijderenAsync(afwezigheid.Id)">Ja</button>
+                            <button class="secundair" @onclick="() => _verwijderId = null">Nee</button>
+                        }
+                        else
+                        {
+                            <button class="secundair" @onclick="() => Bewerken(afwezigheid)">Aanpassen</button>
+                            <button class="secundair" @onclick="() => _verwijderId = afwezigheid.Id">Verwijderen</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter]
+    public int? Jaar { get; set; }
+
+    private int _jaar;
+    private bool _ongeldigJaar;
+    private bool _geladen;
+    private IReadOnlyList<AfwezigheidItem> _afwezigheden = [];
+    private IReadOnlyList<AfwezigheidTotaal> _totalen = [];
+
+    private AfwezigheidSoort? _soort;
+    private DateOnly _van;
+    private DateOnly _tot;
+    private int? _bewerkId;
+    private int? _verwijderId;
+    private IReadOnlyList<string> _fouten = [];
+    private string? _melding;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _jaar = Jaar ?? Klok.Vandaag().Year;
+        _ongeldigJaar = !Kalenderjaar.IsGeldig(_jaar);
+        if (_ongeldigJaar)
+            return;
+        _geladen = false;
+        FormulierLeegmaken();
+        _melding = null;
+        await LadenAsync();
+        _geladen = true;
+    }
+
+    private async Task LadenAsync()
+    {
+        _afwezigheden = await AfwezigheidDienst.VanJaarAsync(_jaar);
+        _totalen = await AfwezigheidDienst.TotalenAsync(_jaar);
+    }
+
+    private static string Klasse(AfwezigheidSoort soort) => soort.ToString().ToLowerInvariant();
+
+    /// <summary>Een nieuwe van-datum maakt er standaard een losse dag van; kies daarna eventueel een latere tot-datum.</summary>
+    private void VanGewijzigd() => _tot = _van;
+
+    private void FormulierLeegmaken()
+    {
+        _bewerkId = null;
+        _verwijderId = null;
+        _soort = null;
+        var vandaag = Klok.Vandaag();
+        _van = vandaag.Year == _jaar ? vandaag : Kalenderjaar.EersteDag(_jaar);
+        _tot = _van;
+        _fouten = [];
+    }
+
+    private void Bewerken(AfwezigheidItem afwezigheid)
+    {
+        _verwijderId = null;
+        _bewerkId = afwezigheid.Id;
+        _soort = afwezigheid.Soort;
+        _van = afwezigheid.Datum;
+        _tot = afwezigheid.Datum;
+        _fouten = [];
+        _melding = null;
+    }
+
+    private async Task OpslaanAsync()
+    {
+        _melding = null;
+        if (_bewerkId is { } id)
+        {
+            var resultaat = await AfwezigheidDienst.AanpassenAsync(id, _soort, _van);
+            _fouten = resultaat.Fouten;
+            if (!resultaat.Geslaagd)
+                return;
+        }
+        else
+        {
+            var resultaat = await AfwezigheidDienst.ToevoegenAsync(new AfwezigheidInvoer(_soort, _van, _tot));
+            _fouten = resultaat.Fouten;
+            if (!resultaat.Geslaagd)
+                return;
+            _melding = Melding(resultaat.Waarde!);
+        }
+        FormulierLeegmaken();
+        await LadenAsync();
+    }
+
+    private static string Melding(AfwezigheidToevoeging toevoeging)
+    {
+        var melding = $"{Afwezigheidsweergave.Dagen(toevoeging.Aangemaakt.Count)} toegevoegd.";
+        if (toevoeging.Overgeslagen.Count > 0)
+            melding += " Overgeslagen: " + string.Join(", ", toevoeging.Overgeslagen.Select(o =>
+                $"{Tijdsweergave.Weekdag(o.Datum)} {Tijdsweergave.Datum(o.Datum)} ({o.Reden})")) + ".";
+        return melding;
+    }
+
+    private async Task VerwijderenAsync(int id)
+    {
+        var resultaat = await AfwezigheidDienst.VerwijderenAsync(id);
+        _melding = null;
+        if (_bewerkId == id)
+            FormulierLeegmaken();
+        _verwijderId = null;
+        _fouten = resultaat.Fouten;
+        await LadenAsync();
+    }
+}

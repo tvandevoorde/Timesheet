@@ -237,3 +237,12 @@ p.melding {
 .formulier .feestdagnaam { flex: 1 1 16rem; }
 
 .dagtotaal { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; max-width: 20rem; font-weight: 600; }
+
+/* Afwezigheden */
+.label-afwezigheid { color: #fff; }
+.label-afwezigheid.ziekte { background: #dc2626; }
+.label-afwezigheid.verlof { background: #16a34a; }
+.label-afwezigheid.opleiding { background: #2563eb; }
+.afwezigheid-totalen { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin: 0 0 1rem; }
+.afwezigheid-totalen .totaal { display: inline-flex; gap: 0.4rem; align-items: center; font-weight: 600; }
+.hulptekst { margin: 0; color: #6b7280; font-size: 0.85rem; }

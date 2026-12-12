@@ -41,6 +41,14 @@
     </p>
 }
 
+@if (_dagTotaal?.Dag.Afwezigheid is { } afwezigheid)
+{
+    <p class="melding afwezigheid" role="status">
+        Op deze dag ben je de hele dag afwezig: <strong>@Afwezigheidsweergave.Naam(afwezigheid)</strong>.
+        Er zijn geen te presteren uren en er kunnen geen registraties ingevoerd worden.
+    </p>
+}
+
 <section class="formulier registratieformulier">
     <h2>@(_bewerkId is null ? "Nieuwe registratie" : "Registratie aanpassen")</h2>
     @if (_klanten.Count == 0)

@@ -15,12 +15,44 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211215716_Feestdagen";
+    public override string LastMigrationId => "20261212085732_Afwezigheden";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Afwezigheid", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateOnly>("Datum")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Deel")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("KlantId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Soort")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("KlantId");
+
+                b.HasIndex("Datum", "Deel")
+                    .IsUnique();
+
+                b.ToTable("Afwezigheden");
+            });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Feestdag", b =>
             {
@@ -170,6 +202,16 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Weekregelingen");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Afwezigheid", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Klant", "Klant")
+                    .WithMany()
+                    .HasForeignKey("KlantId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Klant");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Project", b =>

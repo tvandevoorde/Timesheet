@@ -10,7 +10,9 @@ public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinu
 
 /// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
 /// <param name="FeestdagNaam">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
-public record DagOverzicht(DateOnly Datum, bool IsWeekend, bool IsVandaag, string? FeestdagNaam, IReadOnlyList<KlantDag> Klanten)
+/// <param name="Afwezigheid">Het soort afwezigheid voor de hele dag, of null als er geen is.</param>
+public record DagOverzicht(
+    DateOnly Datum, bool IsWeekend, bool IsVandaag, string? FeestdagNaam, AfwezigheidSoort? Afwezigheid, IReadOnlyList<KlantDag> Klanten)
 {
     public bool IsFeestdag => FeestdagNaam is not null;
 }
@@ -50,6 +52,9 @@ public static class TePresterenBerekening
             return 0;
         return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
     }
+
+    /// <summary>Te presteren minuten na afwezigheden (§4.3): een afwezigheid voor de hele dag laat niets over, voor alle klanten.</summary>
+    public static int TePresteren(int basis, bool heleDagAfwezig) => heleDagAfwezig ? 0 : basis;
 
     /// <summary>Gepresteerde minuten: de som van (stop − start) over de registraties (§4.4).</summary>
     public static int GepresteerdeMinuten(IEnumerable<(TimeOnly Start, TimeOnly Stop)> registraties) =>

@@ -130,7 +130,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return Resultaat.Ok();
     }
 
-    /// <summary>Validatieregels uit plan.md §5.1 (de regels rond afwezigheden volgen in latere tickets).</summary>
+    /// <summary>Validatieregels uit plan.md §5.1 (de regels rond daghelften volgen in ticket 07).</summary>
     private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
     {
         var fouten = new List<string>();
@@ -176,6 +176,14 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
                     fouten.Add("Dit project is gearchiveerd; kies een actief project.");
             }
         }
+
+        var afwezigheid = await db.Afwezigheden
+            .Where(a => a.Datum == invoer.Datum && a.Deel == AfwezigheidDeel.HeleDag)
+            .Select(a => (AfwezigheidSoort?)a.Soort)
+            .FirstOrDefaultAsync();
+        if (afwezigheid is { } soort)
+            fouten.Add($"Op {Tijdsweergave.Datum(invoer.Datum)} ben je de hele dag afwezig ({Afwezigheidsweergave.Naam(soort)}); " +
+                       "daarop kunnen geen registraties ingevoerd worden.");
 
         if (fouten.Count > 0)
             return fouten;
