@@ -42,13 +42,23 @@ wachtwoord gebruiken. (Geef in PowerShell geen `-N '""'` mee: dat wordt het wach
 
 De publieke sleutel gaat naar de server, de private naar GitHub. Bewaar de private sleutel verder nergens.
 
-### 4. Server inrichten (als root)
+### 4. Server inrichten (als <beheerder>, met sudo)
 
-Vanuit de root van de repo:
+Kopieer de map `deploy` vanuit de root van de repo naar de server en kopieer je publieke deploy-sleutel naar het klembord:
 
 ```powershell
-scp -r deploy root@<server-ip>:/root/timesheet-deploy
-ssh root@<server-ip> "DEPLOY_SLEUTEL='$(Get-Content $HOME\.ssh\timesheet-deploy.pub)' bash /root/timesheet-deploy/server-setup.sh"
+ssh <beheerder>@<server-ip> "rm -rf ~/timesheet-deploy"
+scp -r deploy <beheerder>@<server-ip>:timesheet-deploy
+Get-Content "$HOME\.ssh\timesheet-deploy.pub" | Set-Clipboard
+```
+
+Meld aan op de server en start het script; plak de sleutel tussen de enkele aanhalingstekens. `DEPLOY_SLEUTEL` staat
+**na** `sudo`, anders geeft sudo hem niet door:
+
+```bash
+ssh <beheerder>@<server-ip>
+cd ~/timesheet-deploy
+sudo DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh 2>&1 | tee setup.log
 ```
 
 `server-setup.sh` is herhaalbaar en:
@@ -58,14 +68,13 @@ ssh root@<server-ip> "DEPLOY_SLEUTEL='$(Get-Content $HOME\.ssh\timesheet-deploy.
   `/usr/local/bin/timesheet-activeer` mag uitvoeren;
 - installeert de service, de Caddy-configuratie en de dagelijkse back-up;
 - zet de firewall op SSH, 80 en 443;
-- zet wachtwoordlogin via SSH uit, **alleen** als root al een SSH-sleutel heeft (anders sluit je jezelf buiten);
+- zet wachtwoordlogin en root-login via SSH uit, **alleen** als de gebruiker die het script startte (<beheerder>) al een SSH-sleutel heeft (anders sluit je jezelf buiten);
 - toont op het einde de regel voor het GitHub-secret `DEPLOY_KNOWN_HOSTS`.
 
 Vul daarna de Google-gegevens en je e-mailadres in:
 
 ```bash
-ssh root@<server-ip>
-nano /etc/timesheet/timesheet.env
+sudo nano /etc/timesheet/timesheet.env
 ```
 
 ### 5. GitHub
@@ -94,9 +103,9 @@ In de repo: **Settings → Environments → New environment** `productie`.
 ## Terugrollen
 
 ```bash
-ssh root@<server-ip>
+ssh <beheerder>@<server-ip>
 ls -1t /opt/timesheet/releases
-timesheet-activeer <release>
+sudo timesheet-activeer <release>
 ```
 
 ## Lokaal ontwikkelen met Google
