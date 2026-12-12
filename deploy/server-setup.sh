@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Eenmalige (en herhaalbare) inrichting van de Ubuntu-server voor Timesheet. Uitvoeren met sudo, vanuit de map deploy:
-#   sudo DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh
-# (DEPLOY_SLEUTEL na sudo: sudo geeft omgevingsvariabelen van ervoor niet door.)
+# Eenmalige (en herhaalbare) inrichting van de Ubuntu-server voor Timesheet. Uitvoeren als root, vanuit de map deploy:
+#   DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh
 # Zie deploy/README.md voor de volledige stappen.
 set -euo pipefail
 
@@ -9,11 +8,11 @@ MAP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_SLEUTEL="${DEPLOY_SLEUTEL:-}"
 
 if [[ $EUID -ne 0 ]]; then
-    echo "Voer dit script uit met sudo: sudo DEPLOY_SLEUTEL='…' bash server-setup.sh" >&2
+    echo "Voer dit script uit als root." >&2
     exit 1
 fi
 if [[ ! "$DEPLOY_SLEUTEL" =~ ^ssh-(ed25519|rsa)\  ]]; then
-    echo "Geef de publieke deploy-sleutel mee: sudo DEPLOY_SLEUTEL='ssh-ed25519 AAAA…' bash server-setup.sh" >&2
+    echo "Geef de publieke deploy-sleutel mee: DEPLOY_SLEUTEL='ssh-ed25519 AAAA…' bash server-setup.sh" >&2
     exit 1
 fi
 
@@ -95,24 +94,18 @@ echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' 
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 stap "SSH: alleen sleutels"
-# De beheerder is wie het script startte: via sudo (bv. <beheerder>) of rechtstreeks als root.
-beheerder="${SUDO_USER:-root}"
-beheerder_home="$(getent passwd "$beheerder" | cut -d: -f6)"
-sleutels="$beheerder_home/.ssh/authorized_keys"
-if [[ -s "$sleutels" ]] && grep -qE '^(ssh-|ecdsa-|sk-)' "$sleutels"; then
-    if [[ "$beheerder" == root ]]; then root_login=prohibit-password; else root_login=no; fi
-    cat > /etc/ssh/sshd_config.d/10-timesheet.conf <<EOF
+if [[ -s /root/.ssh/authorized_keys ]] && grep -qE '^(ssh-|ecdsa-)' /root/.ssh/authorized_keys; then
+    cat > /etc/ssh/sshd_config.d/10-timesheet.conf <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitRootLogin $root_login
+PermitRootLogin prohibit-password
 EOF
     sshd -t
     systemctl reload ssh
-    echo "Wachtwoordlogin via SSH staat uit; $beheerder meldt aan met zijn SSH-sleutel (PermitRootLogin $root_login)."
+    echo "Wachtwoordlogin via SSH staat uit."
 else
-    echo "LET OP: $beheerder heeft geen SSH-sleutel in $sleutels."
-    echo "Wachtwoordlogin blijft aan, anders zou je jezelf buitensluiten."
-    echo "Zet eerst je sleutel op de server (ssh-copy-id of authorized_keys) en draai het script opnieuw."
+    echo "LET OP: root heeft geen SSH-sleutel in /root/.ssh/authorized_keys."
+    echo "Wachtwoordlogin blijft aan, anders zou je jezelf buitensluiten. Voeg eerst je sleutel toe en draai het script opnieuw."
 fi
 
 stap "Klaar. Voor GitHub-secret DEPLOY_KNOWN_HOSTS:"
