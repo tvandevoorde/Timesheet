@@ -11,9 +11,13 @@ namespace Timesheet.Core.Diensten;
 /// Invoer van een afwezigheid: één dag (van = tot) of een periode. Een voormiddag of namiddag kan alleen voor één dag;
 /// een periode beslaat altijd hele dagen.
 /// </summary>
-public record AfwezigheidInvoer(AfwezigheidSoort? Soort, DateOnly Van, DateOnly Tot, AfwezigheidDeel Deel = AfwezigheidDeel.HeleDag);
+/// <param name="KlantId">Alleen bij een opleiding: de klant voor wie de opleiding als gepresteerd telt (plan.md §4.3).</param>
+public record AfwezigheidInvoer(
+    AfwezigheidSoort? Soort, DateOnly Van, DateOnly Tot, AfwezigheidDeel Deel = AfwezigheidDeel.HeleDag, int? KlantId = null);
 
-public record AfwezigheidItem(int Id, DateOnly Datum, AfwezigheidSoort Soort, AfwezigheidDeel Deel);
+/// <param name="KlantId">De klant van een opleiding met klant, anders null.</param>
+/// <param name="KlantCode">De klantcode van die klant, voor de weergave.</param>
+public record AfwezigheidItem(int Id, DateOnly Datum, AfwezigheidSoort Soort, AfwezigheidDeel Deel, int? KlantId = null, string? KlantCode = null);
 
 /// <summary>Een dag uit een periode waarop geen afwezigheid aangemaakt is: een weekenddag, of een feestdag met haar naam.</summary>
 public record OvergeslagenDag(DateOnly Datum, string? FeestdagNaam)
@@ -46,29 +50,34 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (fouten.Count > 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
 
+        await using var db = await contextFactory.CreateDbContextAsync();
+        fouten = await KlantFoutenAsync(db, invoer.Soort!.Value, invoer.KlantId, bestaandeKlantId: null);
+        if (fouten.Count > 0)
+            return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
+
         var (dagen, overgeslagen) = await WerkdagenAsync(invoer.Van, invoer.Tot);
         if (invoer.Van == invoer.Tot && overgeslagen is [var losseDag])
             return Resultaat<AfwezigheidToevoeging>.Mislukt([GeenWerkdag(losseDag)]);
         if (dagen.Count == 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(["Deze periode bevat geen werkdagen: weekends en feestdagen worden overgeslagen."]);
 
-        await using var db = await contextFactory.CreateDbContextAsync();
         fouten = await ConflictenAsync(db, dagen, invoer.Deel, behalveId: null);
         if (fouten.Count > 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
 
         db.Afwezigheden.AddRange(dagen.Select(datum =>
-            new Afwezigheid { Datum = datum, Soort = invoer.Soort!.Value, Deel = invoer.Deel }));
+            new Afwezigheid { Datum = datum, Soort = invoer.Soort!.Value, Deel = invoer.Deel, KlantId = invoer.KlantId }));
         if (!await OpslaanAsync(db))
             return Resultaat<AfwezigheidToevoeging>.Mislukt([AfwezigheidNietOpgeslagen]);
         return Resultaat<AfwezigheidToevoeging>.Ok(new AfwezigheidToevoeging(dagen, overgeslagen));
     }
 
     /// <summary>
-    /// Wijzigt soort, datum en deel van één afwezigheid. Een nieuwe datum volgt de regels van een losse dag; blijft de datum gelijk,
+    /// Wijzigt soort, datum, deel en klant van één afwezigheid. Een nieuwe datum volgt de regels van een losse dag; blijft de datum gelijk,
     /// dan mag dat ook als er intussen een feestdag op die dag staat (plan.md §5.3: bestaande afwezigheden blijven bestaan).
     /// </summary>
-    public async Task<Resultaat> AanpassenAsync(int id, AfwezigheidSoort? soort, DateOnly datum, AfwezigheidDeel deel)
+    /// <param name="klantId">Alleen bij een opleiding; null haalt de klant weg.</param>
+    public async Task<Resultaat> AanpassenAsync(int id, AfwezigheidSoort? soort, DateOnly datum, AfwezigheidDeel deel, int? klantId = null)
     {
         if (soort is null)
             return Resultaat.Mislukt([SoortVerplicht]);
@@ -77,6 +86,10 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var afwezigheid = await db.Afwezigheden.FindAsync(id);
         if (afwezigheid is null)
             return Resultaat.Mislukt([AfwezigheidBestaatNiet]);
+
+        var klantFouten = await KlantFoutenAsync(db, soort.Value, klantId, bestaandeKlantId: afwezigheid.KlantId);
+        if (klantFouten.Count > 0)
+            return Resultaat.Mislukt(klantFouten);
 
         if (afwezigheid.Datum != datum && (await WerkdagenAsync(datum, datum)).Overgeslagen is [var geenWerkdag])
             return Resultaat.Mislukt([GeenWerkdag(geenWerkdag)]);
@@ -88,6 +101,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         afwezigheid.Soort = soort.Value;
         afwezigheid.Datum = datum;
         afwezigheid.Deel = deel;
+        afwezigheid.KlantId = klantId;
         if (!await OpslaanAsync(db))
             return Resultaat.Mislukt([AfwezigheidNietOpgeslagen]);
         return Resultaat.Ok();
@@ -147,6 +161,25 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return fouten;
     }
 
+    /// <summary>
+    /// De klant van een afwezigheid (plan.md §5.2): alleen bij een opleiding, en dan een bestaande, niet-gearchiveerde klant.
+    /// Een bestaande afwezigheid mag haar klant behouden ook als die intussen gearchiveerd is (zoals een registratie op een gearchiveerd project).
+    /// </summary>
+    private static async Task<List<string>> KlantFoutenAsync(TimesheetDbContext db, AfwezigheidSoort soort, int? klantId, int? bestaandeKlantId)
+    {
+        if (klantId is not { } id)
+            return [];
+        if (!AfwezigheidRegels.KlantToegestaan(soort))
+            return [$"Een klant kan alleen bij een opleiding aangeduid worden, niet bij {Afwezigheidsweergave.Naam(soort).ToLowerInvariant()}."];
+
+        var klant = await db.Klanten.FindAsync(id);
+        if (klant is null)
+            return ["Deze klant bestaat niet (meer)."];
+        if (klant.Gearchiveerd && id != bestaandeKlantId)
+            return [$"De klant {klant.Naam} is gearchiveerd en kan niet gekozen worden voor een opleiding."];
+        return [];
+    }
+
     /// <summary>Slaat op; een botsing op de unieke index (gelijktijdige wijziging) geeft false in plaats van een exception.</summary>
     private static async Task<bool> OpslaanAsync(TimesheetDbContext db)
     {
@@ -197,7 +230,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return await db.Afwezigheden
             .Where(a => a.Datum >= van && a.Datum <= tot)
             .OrderBy(a => a.Datum).ThenBy(a => a.Deel)
-            .Select(a => new AfwezigheidItem(a.Id, a.Datum, a.Soort, a.Deel))
+            .Select(a => new AfwezigheidItem(a.Id, a.Datum, a.Soort, a.Deel, a.KlantId, a.Klant != null ? a.Klant.Code : null))
             .ToListAsync();
     }
 }

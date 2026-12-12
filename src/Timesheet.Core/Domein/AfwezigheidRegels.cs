@@ -5,6 +5,9 @@ public static class AfwezigheidRegels
     /// <summary>Een periode beslaat hoogstens een jaar, zodat een tikfout in het jaartal geen duizenden dagen aanmaakt.</summary>
     public const int MaxPeriodeDagen = 366;
 
+    /// <summary>Alleen een opleiding kan een klant aanduiden (plan.md §5.2).</summary>
+    public static bool KlantToegestaan(AfwezigheidSoort soort) => soort == AfwezigheidSoort.Opleiding;
+
     /// <summary>Hoeveel dagen een afwezigheid telt in het totaal per soort: een hele dag 1, een daghelft 0,5.</summary>
     public static decimal Dagen(AfwezigheidDeel deel) => deel == AfwezigheidDeel.HeleDag ? 1m : 0.5m;
 

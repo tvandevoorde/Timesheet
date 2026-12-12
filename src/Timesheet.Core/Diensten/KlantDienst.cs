@@ -118,6 +118,9 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         var aantalRegelingen = await db.Weekregelingen.CountAsync(w => w.KlantId == id);
         if (aantalRegelingen > 0)
             fouten.Add($"Deze klant heeft nog {aantalRegelingen} weekregeling(en) en kan niet verwijderd worden. Archiveer de klant in de plaats.");
+        var aantalAfwezigheden = await db.Afwezigheden.CountAsync(a => a.KlantId == id);
+        if (aantalAfwezigheden > 0)
+            fouten.Add($"Deze klant is aangeduid bij {aantalAfwezigheden} {(aantalAfwezigheden == 1 ? "afwezigheid" : "afwezigheden")} (opleiding) en kan niet verwijderd worden. Archiveer de klant in de plaats.");
         if (fouten.Count > 0)
             return Resultaat.Mislukt(fouten);
 
