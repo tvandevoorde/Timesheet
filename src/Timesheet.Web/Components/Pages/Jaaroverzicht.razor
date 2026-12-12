@@ -80,6 +80,10 @@ else
                         }
                     </ol>
                     <footer class="maandtotaal">
+                        @if (maand.Totalen.Count == 0)
+                        {
+                            <span class="geen-totaal">Geen uren</span>
+                        }
                         @foreach (var totaal in maand.Totalen)
                         {
                             <KlantUren Klant="_overzicht.Klanten[totaal.KlantId]"

@@ -155,25 +155,38 @@ a.knop.secundair { background: #fff; color: #1f2937; }
 main:has(> .jaar-scroll) { display: flex; flex-direction: column; }
 .jaar-scroll { flex: 1 0 auto; display: flex; overflow-x: auto; padding-bottom: 0.5rem; }
 
+/*
+ * Eén raster voor het hele jaar, zoals een spreadsheet: een rij voor de maandnamen, 31 dagrijen die de vrije
+ * hoogte gelijk verdelen, en een rij voor de maandtotalen. Maanden en dagenlijsten nemen die rijen over (subgrid),
+ * zodat dag n en het totaalvak in elke maand op dezelfde hoogte staan; een hogere cel maakt de hele rij hoger.
+ */
 .jaarraster {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(12, minmax(9.5rem, 1fr));
-    gap: 0.4rem;
+    grid-template-rows: auto repeat(31, minmax(auto, 1fr)) auto;
+    column-gap: 0.4rem;
     min-width: max-content;
     font-size: 12px;
 }
 
-.maand { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; display: flex; flex-direction: column; }
+.maand {
+    grid-row: span 33;
+    display: grid;
+    grid-template-rows: subgrid;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+}
 .maand h2 { font-size: 0.85rem; margin: 0; padding: 0.3rem 0.4rem; text-transform: capitalize; border-bottom: 1px solid #e5e7eb; }
-/* Altijd 31 rijen die de vrije hoogte gelijk verdelen, zodat dag n in elke maand op dezelfde hoogte staat. */
+
 .dagen {
+    grid-row: span 31;
+    display: grid;
+    grid-template-rows: subgrid;
     list-style: none;
     margin: 0;
     padding: 0;
-    flex: 1;
-    display: grid;
-    grid-template-rows: repeat(31, minmax(auto, 1fr));
 }
 
 .dag { border-bottom: 1px solid #f3f4f6; }
@@ -208,6 +221,7 @@ main:has(> .jaar-scroll) { display: flex; flex-direction: column; }
     font-weight: 600;
     background: #f9fafb;
 }
+.geen-totaal { color: #9ca3af; font-weight: 400; }
 
 .dagnavigatie { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .actieve-dag { font-weight: 600; }
