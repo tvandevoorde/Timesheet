@@ -52,10 +52,11 @@ else
                                         }
                                         @foreach (var afwezigheid in dag.Afwezigheden)
                                         {
-                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk.
+                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk,
+                                               behalve voor de klant van een opleiding met klant (gepresteerd = te presteren, bv. A 8:00/8:00).
                                                Bij een halve dag blijven de klantregels staan, met een label ½V of ½N. *@
                                             <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)"
-                                                  title="@Afwezigheidsweergave.Naam(afwezigheid)">@Afwezigheidsweergave.Label(afwezigheid)</span>
+                                                  title="@Titel(afwezigheid)">@Afwezigheidsweergave.Label(afwezigheid)</span>
                                         }
                                         @foreach (var klantDag in dag.Klanten)
                                         {
@@ -97,6 +98,12 @@ else
         _overzicht = null;
         _overzicht = await JaaroverzichtDienst.BerekenAsync(_jaar);
     }
+
+    /// <summary>Tooltip van een afwezigheid, bij een opleiding met klant aangevuld met de klantcode (bv. "Opleiding, voormiddag, voor A").</summary>
+    private string Titel(DagAfwezigheid afwezigheid) =>
+        afwezigheid.KlantId is { } klantId && _overzicht!.Klanten.TryGetValue(klantId, out var klant)
+            ? $"{Afwezigheidsweergave.Naam(afwezigheid)}, voor {klant.Code}"
+            : Afwezigheidsweergave.Naam(afwezigheid);
 
     private static string Weekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
 

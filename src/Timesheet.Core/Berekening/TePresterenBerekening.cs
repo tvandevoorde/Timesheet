@@ -9,7 +9,8 @@ public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int Week
 public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
 
 /// <summary>Een afwezigheid zoals ze op een dag staat: welk soort, voor de hele dag of één daghelft.</summary>
-public record DagAfwezigheid(AfwezigheidSoort Soort, AfwezigheidDeel Deel);
+/// <param name="KlantId">Alleen bij een opleiding met klant: de klant voor wie ze als gepresteerd telt.</param>
+public record DagAfwezigheid(AfwezigheidSoort Soort, AfwezigheidDeel Deel, int? KlantId = null);
 
 /// <summary>Eén dag in het jaaroverzicht, met alleen de klanten die die dag iets te presteren of gepresteerd hebben.</summary>
 /// <param name="FeestdagNaam">De naam van de feestdag op die dag, of null als het geen feestdag is.</param>
@@ -82,6 +83,22 @@ public static class TePresterenBerekening
     /// </summary>
     public static int TePresteren(int basis, IEnumerable<AfwezigheidDeel> afwezigeDelen) =>
         Math.Max(0, basis - afwezigeDelen.Sum(deel => DeelMinuten(basis, deel)));
+
+    /// <summary>
+    /// Gepresteerde en te presteren minuten van klant <paramref name="klantId"/> op een dag (§4.3, §4.4).
+    /// Een opleiding met deze klant laat de te presteren minuten ongewijzigd en telt haar minuten als gepresteerd;
+    /// elke andere afwezigheid (ook een opleiding met een andere klant) trekt haar minuten af van de te presteren minuten.
+    /// </summary>
+    public static KlantDag KlantDag(int klantId, int basis, int registratieMinuten, IEnumerable<DagAfwezigheid> afwezigheden)
+    {
+        var lijst = afwezigheden.ToList();
+        var opleidingMinuten = lijst.Where(a => VoorKlant(a, klantId)).Sum(a => DeelMinuten(basis, a.Deel));
+        var tePresteren = TePresteren(basis, lijst.Where(a => !VoorKlant(a, klantId)).Select(a => a.Deel));
+        return new KlantDag(klantId, registratieMinuten + opleidingMinuten, tePresteren);
+    }
+
+    private static bool VoorKlant(DagAfwezigheid afwezigheid, int klantId) =>
+        afwezigheid.Soort == AfwezigheidSoort.Opleiding && afwezigheid.KlantId == klantId;
 
     /// <summary>Gepresteerde minuten: de som van (stop − start) over de registraties (§4.4).</summary>
     public static int GepresteerdeMinuten(IEnumerable<(TimeOnly Start, TimeOnly Stop)> registraties) =>
