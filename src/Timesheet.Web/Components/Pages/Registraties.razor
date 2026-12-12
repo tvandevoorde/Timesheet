@@ -6,7 +6,6 @@
 @using Timesheet.Core.Weergave
 @inject RegistratieDienst RegistratieDienst
 @inject JaaroverzichtDienst JaaroverzichtDienst
-@inject InstellingenDienst InstellingenDienst
 @inject TimeProvider Klok
 @inject NavigationManager Navigatie
 
@@ -23,9 +22,15 @@
 }
 
 <nav class="dagnavigatie" aria-label="Dagnavigatie">
-    <a href="@Link(_datum.AddDays(-1))" class="knop secundair">◀ Vorige dag</a>
+    @if (Kalenderdag.Vorige(_datum) is { } vorige)
+    {
+        <a href="@Link(vorige)" class="knop secundair">◀ Vorige dag</a>
+    }
     <input type="date" aria-label="Datum" value="@Tijdsweergave.IsoDatum(_datum)" @onchange="DatumGekozen" />
-    <a href="@Link(_datum.AddDays(1))" class="knop secundair">Volgende dag ▶</a>
+    @if (Kalenderdag.Volgende(_datum) is { } volgende)
+    {
+        <a href="@Link(volgende)" class="knop secundair">Volgende dag ▶</a>
+    }
     <span class="actieve-dag">@Tijdsweergave.LangeDatum(_datum)</span>
 </nav>
 
@@ -42,25 +47,9 @@
     </p>
 }
 
-@if (_dagTotaal?.Dag.Afwezigheden is { Count: > 0 } afwezigheden)
+@if (_dagTotaal is not null && Afwezigheidsweergave.Melding(_dagTotaal) is { } afwezigheidsmelding)
 {
-    <p class="melding afwezigheid" role="status">
-        @if (AfwezigheidRegels.HeleDagAfwezig(afwezigheden.Select(a => a.Deel)))
-        {
-            <text>Op deze dag ben je de hele dag afwezig: <strong>@string.Join(", ", afwezigheden.Select(Afwezigheidsweergave.Naam))</strong>.
-            Er zijn geen te presteren uren en er kunnen geen registraties ingevoerd worden.</text>
-        }
-        else if (afwezigheden[0] is { Deel: AfwezigheidDeel.Voormiddag } voormiddag)
-        {
-            <text>Op deze dag ben je in de voormiddag afwezig: <strong>@Afwezigheidsweergave.Naam(voormiddag.Soort)</strong>.
-            Registraties moeten om of na @Tijdsweergave.Tijd(_daghelftGrens) starten.</text>
-        }
-        else
-        {
-            <text>Op deze dag ben je in de namiddag afwezig: <strong>@Afwezigheidsweergave.Naam(afwezigheden[0].Soort)</strong>.
-            Registraties moeten om of vóór @Tijdsweergave.Tijd(_daghelftGrens) eindigen.</text>
-        }
-    </p>
+    <p class="melding afwezigheid" role="status">@afwezigheidsmelding</p>
 }
 
 <section class="formulier registratieformulier">
@@ -184,7 +173,6 @@ else
     private IReadOnlyList<ProjectKeuze> _projecten = [];
     private IReadOnlyList<RegistratieItem> _registraties = [];
     private DagTotaal? _dagTotaal;
-    private TimeOnly _daghelftGrens;
 
     private int? _klantId;
     private int? _projectId;
@@ -232,7 +220,6 @@ else
     {
         _registraties = await RegistratieDienst.VanDagAsync(_datum);
         _dagTotaal = await JaaroverzichtDienst.DagTotaalAsync(_datum);
-        _daghelftGrens = await InstellingenDienst.DaghelftGrensAsync();
     }
 
     private async Task KlantGewijzigdAsync()

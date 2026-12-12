@@ -15,12 +15,31 @@ public static class AfwezigheidRegels
     public static bool Botsen(AfwezigheidDeel a, AfwezigheidDeel b) =>
         a == AfwezigheidDeel.HeleDag || b == AfwezigheidDeel.HeleDag || a == b;
 
+    /// <summary>
+    /// De afwezige delen van een dag zodra <paramref name="nieuw"/> erbij komt: het nieuwe deel en de bestaande delen
+    /// die er niet mee botsen (een botsende afwezigheid is al een conflict op zich).
+    /// </summary>
+    public static IReadOnlyCollection<AfwezigheidDeel> AfwezigeDelen(AfwezigheidDeel nieuw, IEnumerable<AfwezigheidDeel> bestaande) =>
+        [nieuw, .. bestaande.Where(d => !Botsen(nieuw, d))];
+
     /// <summary>Er blijft niets van de dag over: een hele dag, of voormiddag én namiddag.</summary>
     public static bool HeleDagAfwezig(IEnumerable<AfwezigheidDeel> delen)
     {
         var lijst = delen.ToList();
         return lijst.Contains(AfwezigheidDeel.HeleDag)
                || (lijst.Contains(AfwezigheidDeel.Voormiddag) && lijst.Contains(AfwezigheidDeel.Namiddag));
+    }
+
+    /// <summary>
+    /// Welk deel van de dag in totaal afwezig is: de hele dag (ook bij VM + NM), alleen de voormiddag of alleen de namiddag;
+    /// null zonder afwezigheden.
+    /// </summary>
+    public static AfwezigheidDeel? AfwezigDeel(IEnumerable<AfwezigheidDeel> delen)
+    {
+        var lijst = delen.ToList();
+        if (lijst.Count == 0)
+            return null;
+        return HeleDagAfwezig(lijst) ? AfwezigheidDeel.HeleDag : lijst[0];
     }
 
     /// <summary>

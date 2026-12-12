@@ -24,9 +24,46 @@ public static class Afwezigheidsweergave
         _ => throw new ArgumentOutOfRangeException(nameof(deel)),
     };
 
+    /// <summary>Het deel van de dag als keuze of kolomwaarde: "Hele dag", "Voormiddag", "Namiddag".</summary>
+    public static string DeelNaam(AfwezigheidDeel deel)
+    {
+        var naam = Deel(deel);
+        return char.ToUpper(naam[0], Tijdsweergave.Cultuur) + naam[1..];
+    }
+
     /// <summary>Soort met eventueel de daghelft, voor meldingen: "Verlof" bij een hele dag, anders bv. "Verlof, voormiddag".</summary>
     public static string Naam(DagAfwezigheid afwezigheid) =>
         afwezigheid.Deel == AfwezigheidDeel.HeleDag ? Naam(afwezigheid.Soort) : $"{Naam(afwezigheid.Soort)}, {Deel(afwezigheid.Deel)}";
+
+    /// <summary>
+    /// De tooltip in het jaaroverzicht: <see cref="Naam(DagAfwezigheid)"/>, bij een opleiding met klant aangevuld met de klantcode
+    /// (bv. "Opleiding, voormiddag, voor A").
+    /// </summary>
+    public static string Titel(DagAfwezigheid afwezigheid, IReadOnlyDictionary<int, OverzichtKlant> klanten) =>
+        afwezigheid.KlantId is { } klantId && klanten.TryGetValue(klantId, out var klant)
+            ? $"{Naam(afwezigheid)}, voor {klant.Code}"
+            : Naam(afwezigheid);
+
+    /// <summary>
+    /// Wat de afwezigheden van een dag betekenen voor registraties (plan.md §5.1), als zin; null als er geen afwezigheden zijn.
+    /// Eén tekst voor de melding op het registratiescherm en de foutmelding bij het opslaan.
+    /// </summary>
+    /// <param name="dag">Hoe de dag in de zin heet, bv. "deze dag" of "03/02/2026".</param>
+    public static string? Registratiebeperking(string dag, IReadOnlyList<DagAfwezigheid> afwezigheden, TimeOnly grens) =>
+        AfwezigheidRegels.AfwezigDeel(afwezigheden.Select(a => a.Deel)) switch
+        {
+            null => null,
+            AfwezigheidDeel.HeleDag =>
+                $"Op {dag} ben je de hele dag afwezig ({string.Join("; ", afwezigheden.Select(Naam))}); daarop kunnen geen registraties ingevoerd worden.",
+            AfwezigheidDeel.Voormiddag =>
+                $"Op {dag} ben je in de voormiddag afwezig ({Naam(afwezigheden[0].Soort)}); een registratie moet om of na {Tijdsweergave.Tijd(grens)} starten.",
+            AfwezigheidDeel.Namiddag =>
+                $"Op {dag} ben je in de namiddag afwezig ({Naam(afwezigheden[0].Soort)}); een registratie moet om of vóór {Tijdsweergave.Tijd(grens)} eindigen.",
+            var deel => throw new ArgumentOutOfRangeException(nameof(afwezigheden), deel, "Onbekend deel van de dag."),
+        };
+
+    /// <summary>De melding over de afwezigheden bovenaan het registratiescherm, of null als er geen zijn.</summary>
+    public static string? Melding(DagTotaal dag) => Registratiebeperking("deze dag", dag.Dag.Afwezigheden, dag.DaghelftGrens);
 
     /// <summary>De markering van een daghelft in het jaaroverzicht (plan.md §7.1): "½V", "½N", of leeg bij een hele dag.</summary>
     public static string Markering(AfwezigheidDeel deel) => deel switch

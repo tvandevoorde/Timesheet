@@ -1,6 +1,7 @@
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Diensten;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Weergave;
 
 namespace Timesheet.Tests;
 
@@ -130,6 +131,22 @@ public sealed class DaghelftenTests : IDisposable
         await AssertGeweigerdAsync(new AfwezigheidInvoer(AfwezigheidSoort.Verlof, Maandag, Dinsdag, deel), "van = tot");
 
     [Fact]
+    public async Task Een_onbekend_deel_wordt_geweigerd() =>
+        await AssertGeweigerdAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag, (AfwezigheidDeel)99), "Kies een deel");
+
+    [Fact]
+    public async Task Aanpassen_naar_een_onbekend_deel_wordt_geweigerd()
+    {
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Voormiddag)));
+        var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
+
+        var resultaat = await _afwezigheden.AanpassenAsync(id, new AfwezigheidAanpassing(AfwezigheidSoort.Verlof, Dinsdag, (AfwezigheidDeel)99));
+
+        Assert.Contains("Kies een deel", string.Join(" ", resultaat.Fouten));
+        Assert.Equal(AfwezigheidDeel.Voormiddag, Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Deel);
+    }
+
+    [Fact]
     public async Task Voormiddag_op_een_dag_met_een_registratie_in_de_voormiddag_wordt_geweigerd_met_die_registratie()
     {
         var acme = await KlantMetProjectAsync("Acme", "AC", 38m);
@@ -174,8 +191,8 @@ public sealed class DaghelftenTests : IDisposable
         AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Voormiddag)));
         var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
 
-        var naarNamiddag = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Namiddag);
-        var naarMaandagNamiddag = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Ziekte, Maandag, AfwezigheidDeel.Namiddag);
+        var naarNamiddag = await _afwezigheden.AanpassenAsync(id, new AfwezigheidAanpassing(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Namiddag));
+        var naarMaandagNamiddag = await _afwezigheden.AanpassenAsync(id, new AfwezigheidAanpassing(AfwezigheidSoort.Ziekte, Maandag, AfwezigheidDeel.Namiddag));
 
         Assert.Contains("AC 13:00–14:00 Werk", string.Join(" ", naarNamiddag.Fouten));
         AssertGeslaagd(naarMaandagNamiddag);
@@ -194,8 +211,46 @@ public sealed class DaghelftenTests : IDisposable
         var totalen = await _afwezigheden.TotalenAsync(2026);
 
         Assert.Equal([(AfwezigheidSoort.Ziekte, 0.5m), (AfwezigheidSoort.Verlof, 12.5m)], totalen.Select(t => (t.Soort, t.Dagen)));
-        Assert.Equal("12,5 dagen", Timesheet.Core.Weergave.Afwezigheidsweergave.Dagen(totalen[1].Dagen));
+        Assert.Equal("12,5 dagen", Afwezigheidsweergave.Dagen(totalen[1].Dagen));
     }
+
+    [Fact]
+    public async Task Het_registratiescherm_meldt_een_afwezige_voormiddag_met_de_ingestelde_grens()
+    {
+        AssertGeslaagd(await _instellingen.DaghelftGrensAanpassenAsync(new TimeOnly(12, 30)));
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Voormiddag)));
+
+        var melding = Afwezigheidsweergave.Melding(await _overzicht.DagTotaalAsync(Dinsdag));
+
+        Assert.Equal("Op deze dag ben je in de voormiddag afwezig (Verlof); een registratie moet om of na 12:30 starten.", melding);
+    }
+
+    [Fact]
+    public async Task Het_registratiescherm_meldt_een_afwezige_namiddag()
+    {
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Ziekte, Dinsdag, AfwezigheidDeel.Namiddag)));
+
+        var melding = Afwezigheidsweergave.Melding(await _overzicht.DagTotaalAsync(Dinsdag));
+
+        Assert.Equal("Op deze dag ben je in de namiddag afwezig (Ziekte); een registratie moet om of vóór 12:00 eindigen.", melding);
+    }
+
+    [Fact]
+    public async Task Het_registratiescherm_meldt_voormiddag_en_namiddag_samen_als_de_hele_dag()
+    {
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.Voormiddag)));
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.Namiddag)));
+
+        var melding = Afwezigheidsweergave.Melding(await _overzicht.DagTotaalAsync(Dinsdag));
+
+        Assert.Equal(
+            "Op deze dag ben je de hele dag afwezig (Opleiding, voormiddag; Verlof, namiddag); daarop kunnen geen registraties ingevoerd worden.",
+            melding);
+    }
+
+    [Fact]
+    public async Task Het_registratiescherm_meldt_niets_zonder_afwezigheid() =>
+        Assert.Null(Afwezigheidsweergave.Melding(await _overzicht.DagTotaalAsync(Dinsdag)));
 
     [Fact]
     public async Task De_daghelftgrens_staat_standaard_op_12_00()

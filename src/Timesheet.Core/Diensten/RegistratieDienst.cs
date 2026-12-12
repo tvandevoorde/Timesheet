@@ -17,8 +17,9 @@ public record RegistratieItem(
     public int DuurMinuten => RegistratieRegels.DuurMinuten(Start, Stop);
 }
 
-/// <summary>Een klant of project zoals het in de keuzelijst van het registratiescherm staat.</summary>
-public record KlantKeuze(int Id, string Code, string Naam);
+/// <summary>Een klant of project zoals het in een keuzelijst staat.</summary>
+/// <param name="Gearchiveerd">Kan alleen bij de eigen, intussen gearchiveerde klant van wat aangepast wordt.</param>
+public record KlantKeuze(int Id, string Code, string Naam, bool Gearchiveerd = false);
 
 public record ProjectKeuze(int Id, string Naam);
 
@@ -52,7 +53,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return await db.Klanten
             .Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId)
             .OrderBy(k => k.Code)
-            .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam))
+            .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam, k.Gearchiveerd))
             .ToListAsync();
     }
 
@@ -131,7 +132,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return Resultaat.Ok();
     }
 
-    /// <summary>Validatieregels uit plan.md §5.1 (de regels rond daghelften volgen in ticket 07).</summary>
+    /// <summary>Validatieregels uit plan.md §5.1.</summary>
     private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
     {
         var fouten = new List<string>();
@@ -201,21 +202,10 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// <summary>De regels rond afwezigheden uit plan.md §5.1, of null als de registratie die dag mag.</summary>
     private static string? AfwezigheidFout(RegistratieInvoer invoer, IReadOnlyList<DagAfwezigheid> afwezigheden, TimeOnly grens)
     {
-        var datum = Tijdsweergave.Datum(invoer.Datum);
-        if (afwezigheden.Count == 0)
-            return null;
-        if (AfwezigheidRegels.HeleDagAfwezig(afwezigheden.Select(a => a.Deel)))
-            return $"Op {datum} ben je de hele dag afwezig ({string.Join("; ", afwezigheden.Select(Afwezigheidsweergave.Naam))}); " +
-                   "daarop kunnen geen registraties ingevoerd worden.";
-        if (invoer is not { Start: { } start, Stop: { } stop })
-            return null;
-
-        var afwezigheid = afwezigheden.Single();
-        if (AfwezigheidRegels.RegistratieToegestaan([afwezigheid.Deel], start, stop, grens))
-            return null;
-        var naam = Afwezigheidsweergave.Naam(afwezigheid.Soort);
-        return afwezigheid.Deel == AfwezigheidDeel.Voormiddag
-            ? $"Op {datum} ben je in de voormiddag afwezig ({naam}); een registratie moet om of na {Tijdsweergave.Tijd(grens)} starten."
-            : $"Op {datum} ben je in de namiddag afwezig ({naam}); een registratie moet om of vóór {Tijdsweergave.Tijd(grens)} eindigen.";
+        var delen = afwezigheden.Select(a => a.Deel).ToList();
+        var toegestaan = invoer is { Start: { } start, Stop: { } stop }
+            ? AfwezigheidRegels.RegistratieToegestaan(delen, start, stop, grens)
+            : !AfwezigheidRegels.HeleDagAfwezig(delen);
+        return toegestaan ? null : Afwezigheidsweergave.Registratiebeperking(Tijdsweergave.Datum(invoer.Datum), afwezigheden, grens);
     }
 }

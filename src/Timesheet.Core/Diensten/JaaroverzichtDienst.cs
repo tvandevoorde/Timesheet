@@ -14,12 +14,17 @@ public record OverzichtKlant(int Id, string Code, string Kleur);
 public record Jaaroverzicht(int Jaar, bool HeeftKlanten, IReadOnlyDictionary<int, OverzichtKlant> Klanten, IReadOnlyList<MaandOverzicht> Maanden);
 
 /// <summary>Het overzicht van één dag (dagtotaal per klant), met de klanten voor de weergave.</summary>
-public record DagTotaal(DagOverzicht Dag, IReadOnlyDictionary<int, OverzichtKlant> Klanten);
+/// <param name="DaghelftGrens">De huidige daghelftgrens, voor wat een halve afwezigheid betekent voor registraties.</param>
+public record DagTotaal(DagOverzicht Dag, IReadOnlyDictionary<int, OverzichtKlant> Klanten, TimeOnly DaghelftGrens);
 
 public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok)
 {
+    /// <summary>Het overzicht van een jaar; een ongeldig jaar (zie <see cref="Kalenderjaar.IsGeldig"/>) geeft een leeg overzicht.</summary>
     public async Task<Jaaroverzicht> BerekenAsync(int jaar)
     {
+        if (!Kalenderjaar.IsGeldig(jaar))
+            return new Jaaroverzicht(jaar, HeeftKlanten: false, new Dictionary<int, OverzichtKlant>(), []);
+
         var (klanten, dagen) = await BerekenDagenAsync(Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar));
 
         var maanden = dagen
@@ -38,7 +43,8 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
     public async Task<DagTotaal> DagTotaalAsync(DateOnly datum)
     {
         var (klanten, dagen) = await BerekenDagenAsync(datum, datum);
-        return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id));
+        await using var db = await contextFactory.CreateDbContextAsync();
+        return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id), await InstellingenDienst.DaghelftGrensAsync(db));
     }
 
     /// <summary>Per dag van de periode de zichtbare klanten met gepresteerde en te presteren minuten.</summary>
@@ -75,7 +81,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
 
         var vandaag = klok.Vandaag();
         var dagen = new List<DagOverzicht>();
-        for (var datum = van; datum <= tot; datum = datum.AddDays(1))
+        foreach (var datum in Kalenderdag.Reeks(van, tot))
         {
             var feestdagNaam = feestdagen.GetValueOrDefault(datum);
             var dagAfwezigheden = afwezigheden[datum].OrderBy(a => a.Deel).ToList();
