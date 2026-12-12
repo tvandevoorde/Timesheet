@@ -30,8 +30,12 @@ _Vermijd_: Boeking, entry, prestatie
 ### Uren
 
 **Weekregeling**:
-Het aantal **Te presteren uren** per week voor een **Klant**, geldig vanaf een bepaalde datum.
+Het aantal **Te presteren uren** per week voor een **Klant**, geldig vanaf een bepaalde datum, verdeeld over de **Werkdagen** van die regeling.
 _Vermijd_: Contract, weekdoel
+
+**Werkdagen**:
+De weekdagen waarop bij een **Klant** gewerkt wordt volgens een **Weekregeling**; alleen op die dagen zijn er **Te presteren uren**.
+_Vermijd_: Werkweek, dienstrooster
 
 **Te presteren uren**:
 De uren die op een dag of in een periode voor een **Klant** verwacht worden, afgeleid uit de **Weekregeling** en verminderd door **Afwezigheden** en **Feestdagen**.

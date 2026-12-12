@@ -62,13 +62,12 @@ else
                                         }
                                         @foreach (var afwezigheid in dag.Afwezigheden)
                                         {
-                                            @* Een hele dag afwezigheid vervangt de klantregels: die dag is er niets te presteren en geen registratie mogelijk,
-                                               behalve voor de klant van een opleiding met klant (gepresteerd = te presteren, bv. A 8:00/8:00).
-                                               Bij een halve dag blijven de klantregels staan, met een label ½V of ½N. *@
+                                            @* Afwezigheden staan als label in de dagcel (bv. Verlof, Opl. ½V). Klantregels staan er alleen
+                                               voor klanten waarvoor die dag iets geboekt is, ook een opleiding met klant (bv. A 8:00/8:00). *@
                                             <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)"
                                                   title="@Afwezigheidsweergave.Titel(afwezigheid, _overzicht.Klanten)">@Afwezigheidsweergave.Label(afwezigheid)</span>
                                         }
-                                        @foreach (var klantDag in dag.Klanten)
+                                        @foreach (var klantDag in dag.GeboekteKlanten)
                                         {
                                             <KlantUren Klant="_overzicht.Klanten[klantDag.KlantId]"
                                                        GepresteerdeMinuten="klantDag.GepresteerdeMinuten"

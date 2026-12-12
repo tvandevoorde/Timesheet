@@ -99,7 +99,7 @@ public sealed class FeestdagenE2ETests(AppFixture app) : IClassFixture<AppFixtur
         var nationaleFeestdag = pagina.Locator("li.dag[data-datum='2026-07-21']");
         await Expect(nationaleFeestdag.Locator(".label-feestdag")).ToHaveAttributeAsync("title", "Nationale feestdag");
         await Expect(nationaleFeestdag.Locator(".regel")).ToHaveCountAsync(0);
-        await Expect(pagina.Locator("li.dag[data-datum='2026-07-22'] .regel")).ToHaveTextAsync("AC 0:00/8:00");
+        await Expect(pagina.Locator("li.dag[data-datum='2026-07-22'] .regel")).ToHaveCountAsync(0); // niets geboekt
         // Maart: 22 weekdagen, één feestdag → 21 × 8:00
         await Expect(pagina.Locator(".maand[data-maand='3'] .maandtotaal")).ToHaveTextAsync("AC 3:00/168:00");
         await app.ScreenshotAsync(pagina, "feestdagen-3-jaaroverzicht");

@@ -13,7 +13,7 @@ public record KlantItem(int Id, string Naam, string Code, string Kleur, bool Gea
 
 public record ProjectItem(int Id, int KlantId, string Naam, bool Gearchiveerd);
 
-public record WeekregelingItem(int Id, int KlantId, DateOnly GeldigVanaf, int WeekMinuten, int DagMinuten);
+public record WeekregelingItem(int Id, int KlantId, DateOnly GeldigVanaf, int WeekMinuten, Werkdagen Werkdagen, int DagMinuten);
 
 public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok)
 {
@@ -41,7 +41,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
             .Select(k => new
             {
                 k.Id, k.Naam, k.Code, k.Kleur, k.Gearchiveerd,
-                Regelingen = k.Weekregelingen.Select(w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten)).ToList(),
+                Regelingen = k.Weekregelingen.Select(w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten, w.Werkdagen)).ToList(),
             })
             .ToListAsync();
         return rijen
@@ -226,41 +226,49 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
             .OrderBy(w => w.GeldigVanaf)
             .ToListAsync();
         return regelingen
-            .Select(w => new WeekregelingItem(w.Id, w.KlantId, w.GeldigVanaf, w.WeekMinuten, TePresterenBerekening.DagMinuten(w.WeekMinuten)))
+            .Select(w => new WeekregelingItem(w.Id, w.KlantId, w.GeldigVanaf, w.WeekMinuten, w.Werkdagen,
+                TePresterenBerekening.DagMinuten(w.WeekMinuten, w.Werkdagen)))
             .ToList();
     }
 
     /// <param name="weekuren">Uren per week als decimaal getal (bv. 37,5); bewaard in hele minuten.</param>
-    public async Task<Resultaat<int>> WeekregelingToevoegenAsync(int klantId, DateOnly geldigVanaf, decimal weekuren)
+    /// <param name="werkdagen">De weekdagen waarop gewerkt wordt; standaard maandag tot vrijdag.</param>
+    public async Task<Resultaat<int>> WeekregelingToevoegenAsync(
+        int klantId, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen = Werkdagen.MaandagTotVrijdag)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
         if (!await db.Klanten.AnyAsync(k => k.Id == klantId))
             return Resultaat<int>.Mislukt([KlantBestaatNiet]);
 
-        var fouten = await ValideerWeekregelingAsync(db, klantId, geldigVanaf, weekuren, bestaandeId: null);
+        var fouten = await ValideerWeekregelingAsync(db, klantId, geldigVanaf, weekuren, werkdagen, bestaandeId: null);
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
-        var regeling = new Weekregeling { KlantId = klantId, GeldigVanaf = geldigVanaf, WeekMinuten = Weekuren.NaarMinuten(weekuren) };
+        var regeling = new Weekregeling
+        {
+            KlantId = klantId, GeldigVanaf = geldigVanaf, WeekMinuten = Weekuren.NaarMinuten(weekuren), Werkdagen = werkdagen,
+        };
         db.Weekregelingen.Add(regeling);
         if (await OpslaanAsync(db, WeekregelingNietOpgeslagen) is { } fout)
             return Resultaat<int>.Mislukt([fout]);
         return Resultaat<int>.Ok(regeling.Id);
     }
 
-    public async Task<Resultaat> WeekregelingAanpassenAsync(int id, DateOnly geldigVanaf, decimal weekuren)
+    public async Task<Resultaat> WeekregelingAanpassenAsync(
+        int id, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
         var regeling = await db.Weekregelingen.FindAsync(id);
         if (regeling is null)
             return Resultaat.Mislukt([WeekregelingBestaatNiet]);
 
-        var fouten = await ValideerWeekregelingAsync(db, regeling.KlantId, geldigVanaf, weekuren, bestaandeId: id);
+        var fouten = await ValideerWeekregelingAsync(db, regeling.KlantId, geldigVanaf, weekuren, werkdagen, bestaandeId: id);
         if (fouten.Count > 0)
             return Resultaat.Mislukt(fouten);
 
         regeling.GeldigVanaf = geldigVanaf;
         regeling.WeekMinuten = Weekuren.NaarMinuten(weekuren);
+        regeling.Werkdagen = werkdagen;
         if (await OpslaanAsync(db, WeekregelingNietOpgeslagen) is { } fout)
             return Resultaat.Mislukt([fout]);
         return Resultaat.Ok();
@@ -279,11 +287,13 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     }
 
     private static async Task<List<string>> ValideerWeekregelingAsync(
-        TimesheetDbContext db, int klantId, DateOnly geldigVanaf, decimal weekuren, int? bestaandeId)
+        TimesheetDbContext db, int klantId, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen, int? bestaandeId)
     {
         var fouten = new List<string>();
         if (weekuren < 0 || weekuren > KlantRegels.MaxWeekuren)
             fouten.Add($"De weekuren moeten tussen 0 en {KlantRegels.MaxWeekuren} liggen.");
+        if (WerkdagenRegels.Aantal(werkdagen) == 0)
+            fouten.Add("Kies minstens één werkdag.");
         if (await db.Weekregelingen.AnyAsync(w => w.KlantId == klantId && w.GeldigVanaf == geldigVanaf && w.Id != bestaandeId))
             fouten.Add($"Er bestaat al een weekregeling vanaf {Tijdsweergave.Datum(geldigVanaf)}.");
         return fouten;

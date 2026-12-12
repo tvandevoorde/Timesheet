@@ -1,5 +1,6 @@
 using System.Globalization;
 using Timesheet.Core.Berekening;
+using Timesheet.Core.Domein;
 
 namespace Timesheet.Core.Weergave;
 
@@ -48,6 +49,16 @@ public static class Tijdsweergave
 
     /// <summary>De verkorte naam van de weekdag, voor het jaaroverzicht (bv. "di").</summary>
     public static string KorteWeekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
+
+    /// <summary>De verkorte naam van één werkdag (bv. Zaterdag → "za").</summary>
+    public static string KorteWerkdag(Werkdagen dag) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(WerkdagenRegels.Weekdag(dag));
+
+    /// <summary>De volledige naam van één werkdag (bv. Zaterdag → "zaterdag").</summary>
+    public static string Werkdag(Werkdagen dag) => Cultuur.DateTimeFormat.GetDayName(WerkdagenRegels.Weekdag(dag));
+
+    /// <summary>De gekozen werkdagen, maandag eerst (bv. "ma di do").</summary>
+    public static string GekozenWerkdagen(Werkdagen werkdagen) =>
+        string.Join(' ', WerkdagenRegels.Week.Where(d => werkdagen.HasFlag(d)).Select(KorteWerkdag));
 
     /// <summary>De naam van een maand (1–12), bv. "februari".</summary>
     public static string Maand(int maand) => Cultuur.DateTimeFormat.GetMonthName(maand);

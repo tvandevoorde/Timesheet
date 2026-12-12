@@ -41,8 +41,8 @@ public sealed class JaaroverzichtE2ETests(AppFixture app) : IClassFixture<AppFix
         await Expect(pagina.Locator(".maand")).ToHaveCountAsync(12);
         await Expect(pagina.Locator(".maand").First.Locator("h2")).ToHaveTextAsync("januari");
 
-        await Expect(Dag(pagina, "2026-02-10").Locator(".regel")).ToHaveTextAsync("AC 0:00/7:36"); // dinsdag
-        await Expect(Dag(pagina, "2026-02-11").Locator(".regel")).ToHaveTextAsync("AC 0:00/4:00"); // woensdag, nieuwe regeling
+        // Zonder boekingen staat er geen klantregel in de dagcel; de te presteren uren staan in het maandtotaal
+        await Expect(Dag(pagina, "2026-02-10").Locator(".regel")).ToHaveCountAsync(0); // dinsdag
         await Expect(Dag(pagina, "2026-02-07")).ToHaveClassAsync(new System.Text.RegularExpressions.Regex(@"\bweekend\b"));
         await Expect(Dag(pagina, "2026-02-07").Locator(".regel")).ToHaveCountAsync(0);
 

@@ -150,6 +150,10 @@ a.knop.secundair { background: #fff; color: #1f2937; }
 .actief-jaar { font-size: 1.5rem; font-weight: 700; }
 .lege-toestand { padding: 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; max-width: 40rem; }
 .uren-invoer { width: 6rem; }
+.werkdagen { display: flex; gap: 0.6rem; align-items: center; margin: 0; padding: 0.3rem 0.6rem; border: 1px solid #d1d5db; border-radius: 4px; }
+.werkdagen legend { padding: 0 0.2rem; font-size: 0.85rem; }
+.formulier .werkdagen label { flex-direction: row; align-items: center; gap: 0.2rem; }
+.werkdagen-cel { white-space: nowrap; }
 
 /* Het jaarraster vult de beschikbare hoogte van het venster; bij meer inhoud groeit de pagina gewoon mee. */
 main:has(> .jaar-scroll) { display: flex; flex-direction: column; }

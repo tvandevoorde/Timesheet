@@ -2,8 +2,8 @@ using Timesheet.Core.Domein;
 
 namespace Timesheet.Core.Berekening;
 
-/// <summary>Een weekregeling zoals de rekenregels ze nodig hebben: vanaf welke dag hoeveel minuten per week.</summary>
-public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int WeekMinuten);
+/// <summary>Een weekregeling zoals de rekenregels ze nodig hebben: vanaf welke dag hoeveel minuten per week, op welke werkdagen.</summary>
+public readonly record struct WeekregelingPeriode(DateOnly GeldigVanaf, int WeekMinuten, Werkdagen Werkdagen);
 
 /// <summary>Gepresteerde en te presteren minuten van één klant op één dag.</summary>
 public record KlantDag(int KlantId, int GepresteerdeMinuten, int TePresterenMinuten);
@@ -20,6 +20,12 @@ public record DagOverzicht(
 {
     public bool IsFeestdag => FeestdagNaam is not null;
 
+    /// <summary>
+    /// De klanten waarvoor die dag iets geboekt is (registraties of een opleiding met die klant), voor de dagcel van het
+    /// jaaroverzicht. De te presteren uren van de andere klanten tellen wel mee in het maandtotaal.
+    /// </summary>
+    public IEnumerable<KlantDag> GeboekteKlanten => Klanten.Where(k => k.GepresteerdeMinuten > 0);
+
     /// <summary>Het soort afwezigheid voor de hele dag, of null als er geen is (een halve dag telt hier niet).</summary>
     public AfwezigheidSoort? HeleDagAfwezigheid =>
         Afwezigheden.FirstOrDefault(a => a.Deel == AfwezigheidDeel.HeleDag)?.Soort;
@@ -33,10 +39,12 @@ public record KlantTotaal(int KlantId, int GepresteerdeMinuten, int TePresterenM
 /// </summary>
 public static class TePresterenBerekening
 {
-    public const int Werkdagen = 5;
+    /// <summary>De weekminuten van de regeling die op een dag geldt, of null als er geen geldt.</summary>
+    public static int? GeldendeWeekMinuten(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag) =>
+        GeldendeRegeling(regelingen, dag)?.WeekMinuten;
 
     /// <summary>De weekregeling met de grootste geldig-vanaf ≤ dag, of null als er geen geldt (§4.1 stap 1).</summary>
-    public static int? GeldendeWeekMinuten(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag)
+    public static WeekregelingPeriode? GeldendeRegeling(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag)
     {
         WeekregelingPeriode? geldend = null;
         foreach (var regeling in regelingen)
@@ -44,21 +52,29 @@ public static class TePresterenBerekening
             if (regeling.GeldigVanaf <= dag && (geldend is null || regeling.GeldigVanaf > geldend.Value.GeldigVanaf))
                 geldend = regeling;
         }
-        return geldend?.WeekMinuten;
+        return geldend;
     }
 
-    /// <summary>De dagwaarde van een weekregeling: weekminuten / 5, afgerond op de minuut (weg van nul).</summary>
-    public static int DagMinuten(int weekMinuten) =>
-        (int)Math.Round(weekMinuten / (decimal)Werkdagen, MidpointRounding.AwayFromZero);
+    /// <summary>
+    /// De dagwaarde van een weekregeling: weekminuten / aantal gekozen werkdagen, afgerond op de minuut (weg van nul).
+    /// Zonder werkdagen is er niets te presteren.
+    /// </summary>
+    public static int DagMinuten(int weekMinuten, Werkdagen werkdagen) =>
+        WerkdagenRegels.Aantal(werkdagen) is var aantal and > 0
+            ? (int)Math.Round(weekMinuten / (decimal)aantal, MidpointRounding.AwayFromZero)
+            : 0;
 
     public static bool IsWeekend(DateOnly dag) => dag.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
 
-    /// <summary>Basis te presteren minuten voor een klant op een dag (§4.1): 0 op zaterdag, zondag en feestdagen.</summary>
+    /// <summary>
+    /// Basis te presteren minuten voor een klant op een dag (§4.1): de dagwaarde op de werkdagen van de geldende regeling,
+    /// 0 op de andere dagen en op feestdagen.
+    /// </summary>
     public static int Basis(IEnumerable<WeekregelingPeriode> regelingen, DateOnly dag, bool isFeestdag)
     {
-        if (IsWeekend(dag) || isFeestdag)
+        if (isFeestdag || GeldendeRegeling(regelingen, dag) is not { } regeling || !WerkdagenRegels.Bevat(regeling.Werkdagen, dag))
             return 0;
-        return GeldendeWeekMinuten(regelingen, dag) is { } weekMinuten ? DagMinuten(weekMinuten) : 0;
+        return DagMinuten(regeling.WeekMinuten, regeling.Werkdagen);
     }
 
     /// <summary>

@@ -52,14 +52,14 @@ public sealed class OpleidingMetKlantE2ETests(AppFixture app) : IClassFixture<Ap
         await Expect(pagina.Locator(".afwezigheid-totalen")).ToContainTextAsync("Opleiding 1,5 dagen");
         await app.ScreenshotAsync(pagina, "opleiding-met-klant-1-afwezigheden");
 
-        // Jaaroverzicht: dinsdag toont Opl. met alleen de regel van A; woensdag houdt B de helft
+        // Jaaroverzicht: dinsdag toont Opl. met alleen de regel van A; woensdag alleen A, want voor B is niets geboekt
         await AppFixture.OpenAsync(pagina, "/jaar/2026");
         var dinsdag = pagina.Locator("li.dag[data-datum='2026-02-03']");
         await Expect(dinsdag.Locator(".label-afwezigheid")).ToHaveTextAsync("Opl.");
         await Expect(dinsdag.Locator(".regel")).ToHaveTextAsync(["A 8:00/8:00"]);
         var woensdagCel = pagina.Locator("li.dag[data-datum='2026-02-04']");
         await Expect(woensdagCel.Locator(".label-afwezigheid")).ToHaveTextAsync("Opl. ½V");
-        await Expect(woensdagCel.Locator(".regel")).ToHaveTextAsync(["A 4:00/8:00", "B 0:00/1:36"]);
+        await Expect(woensdagCel.Locator(".regel")).ToHaveTextAsync(["A 4:00/8:00"]);
         // Februari: A 160:00 te presteren, 12:00 opleiding; B 64:00 − 3:12 − 1:36
         await Expect(pagina.Locator(".maand[data-maand='2'] .maandtotaal .regel")).ToHaveTextAsync(["A 12:00/160:00", "B 0:00/59:12"]);
         await app.ScreenshotAsync(pagina, "opleiding-met-klant-2-jaaroverzicht");

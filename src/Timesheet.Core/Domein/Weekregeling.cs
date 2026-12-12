@@ -7,4 +7,5 @@ public class Weekregeling
     public Klant Klant { get; set; } = null!;
     public DateOnly GeldigVanaf { get; set; }
     public int WeekMinuten { get; set; }
+    public Werkdagen Werkdagen { get; set; } = Werkdagen.MaandagTotVrijdag;
 }

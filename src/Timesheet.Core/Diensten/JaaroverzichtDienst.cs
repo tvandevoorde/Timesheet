@@ -62,9 +62,9 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
 
         var regelingen = (await db.Weekregelingen
                 .Where(w => w.GeldigVanaf <= tot)
-                .Select(w => new { w.KlantId, w.GeldigVanaf, w.WeekMinuten })
+                .Select(w => new { w.KlantId, w.GeldigVanaf, w.WeekMinuten, w.Werkdagen })
                 .ToListAsync())
-            .ToLookup(w => w.KlantId, w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten));
+            .ToLookup(w => w.KlantId, w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten, w.Werkdagen));
 
         var gepresteerdeMinuten = (await db.Registraties
                 .Where(r => r.Datum >= van && r.Datum <= tot)

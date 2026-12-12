@@ -74,6 +74,17 @@ else
             Weekuren
             <input @bind="_regelingUren" inputmode="decimal" placeholder="bv. 37,5" class="uren-invoer" />
         </label>
+        <fieldset class="werkdagen">
+            <legend>Werkdagen</legend>
+            @foreach (var dag in WerkdagenRegels.Week)
+            {
+                <label title="@Tijdsweergave.Werkdag(dag)">
+                    <input type="checkbox" checked="@_regelingWerkdagen.HasFlag(dag)" @onchange="() => _regelingWerkdagen ^= dag"
+                           aria-label="@Tijdsweergave.Werkdag(dag)" />
+                    @Tijdsweergave.KorteWerkdag(dag)
+                </label>
+            }
+        </fieldset>
         <div class="acties">
             <button @onclick="RegelingOpslaanAsync">@(_regelingBewerkId is null ? "Regeling toevoegen" : "Regeling opslaan")</button>
             @if (_regelingBewerkId is not null)
@@ -91,7 +102,7 @@ else
         {
             <table class="lijst volle-breedte weekregelingen">
                 <thead>
-                    <tr><th>Geldig vanaf</th><th>Weekuren</th><th>Per dag</th><th></th></tr>
+                    <tr><th>Geldig vanaf</th><th>Weekuren</th><th>Werkdagen</th><th>Per dag</th><th></th></tr>
                 </thead>
                 <tbody>
                     @foreach (var regeling in _regelingen)
@@ -99,6 +110,7 @@ else
                         <tr>
                             <td>@Tijdsweergave.Datum(regeling.GeldigVanaf)</td>
                             <td>@Tijdsweergave.Weekuren(regeling.WeekMinuten)</td>
+                            <td class="werkdagen-cel">@Tijdsweergave.GekozenWerkdagen(regeling.Werkdagen)</td>
                             <td>@Tijdsweergave.UurMinuten(regeling.DagMinuten)/dag</td>
                             <td class="rij-acties">
                                 @if (_regelingVerwijderId == regeling.Id)
@@ -203,6 +215,7 @@ else
     private int? _regelingBewerkId;
     private DateOnly _regelingVanaf;
     private string _regelingUren = "";
+    private Werkdagen _regelingWerkdagen = Werkdagen.MaandagTotVrijdag;
     private int? _regelingVerwijderId;
     private IReadOnlyList<string> _regelingFouten = [];
 
@@ -230,6 +243,7 @@ else
         _regelingBewerkId = null;
         _regelingVanaf = Klok.Vandaag();
         _regelingUren = "";
+        _regelingWerkdagen = Werkdagen.MaandagTotVrijdag;
         _regelingFouten = [];
     }
 
@@ -238,6 +252,7 @@ else
         _regelingBewerkId = regeling.Id;
         _regelingVanaf = regeling.GeldigVanaf;
         _regelingUren = Tijdsweergave.WeekurenVoorInvoer(regeling.WeekMinuten);
+        _regelingWerkdagen = regeling.Werkdagen;
         _regelingFouten = [];
     }
 
@@ -249,8 +264,8 @@ else
             return;
         }
         Resultaat resultaat = _regelingBewerkId is { } id
-            ? await KlantDienst.WeekregelingAanpassenAsync(id, _regelingVanaf, weekuren)
-            : await KlantDienst.WeekregelingToevoegenAsync(Id, _regelingVanaf, weekuren);
+            ? await KlantDienst.WeekregelingAanpassenAsync(id, _regelingVanaf, weekuren, _regelingWerkdagen)
+            : await KlantDienst.WeekregelingToevoegenAsync(Id, _regelingVanaf, weekuren, _regelingWerkdagen);
         if (!resultaat.Geslaagd)
         {
             _regelingFouten = resultaat.Fouten;

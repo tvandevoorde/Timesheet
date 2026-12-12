@@ -76,7 +76,7 @@ De Blazor-pagina's roepen enkel diensten aan en bevatten geen rekenregels.
 |---|---|---|
 | **Klant** | `Id`, `Naam`, `Code` (max. 4 tekens), `Kleur` (hex, bv. `#1f77b4`), `Gearchiveerd` (bool) | `Code` en `Naam` uniek |
 | **Project** | `Id`, `KlantId`, `Naam`, `Gearchiveerd` | `(KlantId, Naam)` uniek |
-| **Weekregeling** | `Id`, `KlantId`, `GeldigVanaf` (`DateOnly`), `WeekMinuten` (int) | `(KlantId, GeldigVanaf)` uniek; elke dag toegestaan |
+| **Weekregeling** | `Id`, `KlantId`, `GeldigVanaf` (`DateOnly`), `WeekMinuten` (int), `Werkdagen` (vlaggen ma–zo, standaard ma–vr) | `(KlantId, GeldigVanaf)` uniek; elke dag toegestaan |
 | **Registratie** | `Id`, `ProjectId`, `Datum` (`DateOnly`), `Start`, `Stop` (`TimeOnly`), `Omschrijving` | Klant volgt uit het project |
 | **Afwezigheid** | `Id`, `Datum`, `Soort` (`Ziekte`/`Verlof`/`Opleiding`), `Deel` (`HeleDag`/`Voormiddag`/`Namiddag`), `KlantId?` | `KlantId` enkel bij `Opleiding`; één rij per dag |
 | **Feestdag** | `Id`, `Datum` (uniek), `Naam` | |
@@ -98,9 +98,11 @@ Alle regels in één klasse `TePresterenBerekening` (pure functies, geen databan
 Voor klant *K* op datum *D*:
 
 1. Zoek de **Weekregeling** van *K* met de grootste `GeldigVanaf ≤ D`. Geen regeling → 0.
-2. Is *D* een zaterdag, zondag of **Feestdag** → basis = 0.
-3. Anders: `basis = round(WeekMinuten / 5)` (afgerond op de minuut, `MidpointRounding.AwayFromZero`).
-   Voorbeeld: 38 u → 2280 / 5 = 456 min = `7:36`.
+2. Is *D* een **Feestdag**, of geen van de **Werkdagen** van die regeling → basis = 0.
+3. Anders: `basis = round(WeekMinuten / aantal werkdagen)` (afgerond op de minuut, `MidpointRounding.AwayFromZero`).
+   Voorbeelden: 38 u op ma–vr → 2280 / 5 = 456 min = `7:36`; 24 u op ma, wo, za → 1440 / 3 = `8:00`.
+
+Werkdagen zijn per weekregeling te kiezen uit de zeven weekdagen (minstens één); standaard maandag tot vrijdag.
 
 ### 4.2 Daghelften
 
@@ -130,6 +132,10 @@ A: `8:00/8:00 Opl.`, B: `Opl.` (te presteren 0).
 
 Per klant: som van `gepresteerd` en som van `te presteren` over alle dagen van de maand.
 Een klant verschijnt in het maandtotaal als één van beide sommen > 0.
+
+In een dagcel van het jaaroverzicht verschijnt een klant alleen als er die dag iets voor geboekt is (gepresteerd > 0:
+registraties of een opleiding met die klant). De te presteren uren van dagen zonder boeking tellen wel mee in het maandtotaal.
+Het dagtotaal op het registratiescherm toont alle klanten met iets te presteren of gepresteerd.
 
 ## 5. Validatieregels
 
@@ -237,7 +243,7 @@ Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezig
 - **Klanten** — `/instellingen/klanten` en `/instellingen/klanten/{id}`
   - Lijst met naam, code, kleur, huidige weekuren, gearchiveerd; filter "toon gearchiveerde".
   - Detail: naam, code (max. 4), kleur (kleurkiezer), gearchiveerd.
-  - Weekregelingen: lijst `geldig vanaf – weekuren` (toon ook het afgeleide dagwaarde, bv. `38 u → 7:36/dag`), toevoegen/aanpassen/verwijderen.
+  - Weekregelingen: lijst `geldig vanaf – weekuren – werkdagen` (toon ook het afgeleide dagwaarde, bv. `38 u → 7:36/dag`), toevoegen/aanpassen/verwijderen; werkdagen kies je met een vinkje per weekdag.
   - Projecten: naam, gearchiveerd; toevoegen/hernoemen/archiveren (verwijderen alleen zonder registraties).
 - **Feestdagen** — `/instellingen/feestdagen/{jaar?}`: jaarnavigatie, lijst datum + naam, toevoegen/aanpassen/verwijderen,
   knop "Belgische feestdagen opnieuw toevoegen", waarschuwing uit 5.3.

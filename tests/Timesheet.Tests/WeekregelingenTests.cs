@@ -1,4 +1,5 @@
 using Timesheet.Core.Diensten;
+using Timesheet.Core.Domein;
 
 namespace Timesheet.Tests;
 
@@ -80,7 +81,7 @@ public sealed class WeekregelingenTests : IDisposable
         var acme = await KlantAsync();
         var id = (await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m)).Waarde;
 
-        var resultaat = await _klanten.WeekregelingAanpassenAsync(id, new DateOnly(2026, 1, 5), 38m);
+        var resultaat = await _klanten.WeekregelingAanpassenAsync(id, new DateOnly(2026, 1, 5), 38m, Werkdagen.MaandagTotVrijdag);
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var regeling = Assert.Single(await _klanten.WeekregelingenAsync(acme));
@@ -94,7 +95,7 @@ public sealed class WeekregelingenTests : IDisposable
         await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m);
         var id = (await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 3, 1), 32m)).Waarde;
 
-        var resultaat = await _klanten.WeekregelingAanpassenAsync(id, new DateOnly(2026, 1, 1), 32m);
+        var resultaat = await _klanten.WeekregelingAanpassenAsync(id, new DateOnly(2026, 1, 1), 32m, Werkdagen.MaandagTotVrijdag);
 
         Assert.False(resultaat.Geslaagd);
     }
@@ -121,6 +122,56 @@ public sealed class WeekregelingenTests : IDisposable
 
         Assert.False(resultaat.Geslaagd);
         Assert.Contains(resultaat.Fouten, f => f.Contains("weekregeling", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Een_regeling_zonder_gekozen_werkdagen_geldt_van_maandag_tot_vrijdag()
+    {
+        var acme = await KlantAsync();
+        await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m);
+
+        var regeling = Assert.Single(await _klanten.WeekregelingenAsync(acme));
+
+        Assert.Equal(Werkdagen.MaandagTotVrijdag, regeling.Werkdagen);
+        Assert.Equal(480, regeling.DagMinuten);
+    }
+
+    [Fact]
+    public async Task De_dagwaarde_is_de_weekuren_gedeeld_door_het_aantal_gekozen_werkdagen()
+    {
+        var acme = await KlantAsync();
+        await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 24m,
+            Werkdagen.Maandag | Werkdagen.Dinsdag | Werkdagen.Donderdag);
+
+        var regeling = Assert.Single(await _klanten.WeekregelingenAsync(acme));
+
+        Assert.Equal(Werkdagen.Maandag | Werkdagen.Dinsdag | Werkdagen.Donderdag, regeling.Werkdagen);
+        Assert.Equal(480, regeling.DagMinuten); // 24 u / 3 dagen = 8:00
+    }
+
+    [Fact]
+    public async Task Een_regeling_zonder_werkdagen_wordt_geweigerd()
+    {
+        var acme = await KlantAsync();
+
+        var resultaat = await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m, Werkdagen.Geen);
+
+        Assert.False(resultaat.Geslaagd);
+        Assert.Contains(resultaat.Fouten, f => f.Contains("werkdag", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(await _klanten.WeekregelingenAsync(acme));
+    }
+
+    [Fact]
+    public async Task Aanpassen_wijzigt_ook_de_werkdagen()
+    {
+        var acme = await KlantAsync();
+        var id = (await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m)).Waarde;
+
+        var resultaat = await _klanten.WeekregelingAanpassenAsync(id, new DateOnly(2026, 1, 1), 16m, Werkdagen.Zaterdag | Werkdagen.Zondag);
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        var regeling = Assert.Single(await _klanten.WeekregelingenAsync(acme));
+        Assert.Equal((Werkdagen.Zaterdag | Werkdagen.Zondag, 480), (regeling.Werkdagen, regeling.DagMinuten));
     }
 
     [Fact]

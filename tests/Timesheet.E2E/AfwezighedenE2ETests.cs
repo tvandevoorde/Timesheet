@@ -66,7 +66,7 @@ public sealed class AfwezighedenE2ETests(AppFixture app) : IClassFixture<AppFixt
         await Expect(dinsdag.Locator(".label-afwezigheid")).ToHaveTextAsync("Verlof");
         await Expect(dinsdag.Locator(".regel")).ToHaveCountAsync(0);
         await Expect(pagina.Locator("li.dag[data-datum='2026-02-04'] .label-afwezigheid")).ToHaveTextAsync("Ziek");
-        await Expect(pagina.Locator("li.dag[data-datum='2026-02-06'] .regel")).ToHaveTextAsync("AC 0:00/8:00");
+        await Expect(pagina.Locator("li.dag[data-datum='2026-02-06'] .regel")).ToHaveCountAsync(0); // niets geboekt
         await Expect(pagina.Locator(".maand[data-maand='2'] .maandtotaal")).ToHaveTextAsync("AC 0:00/128:00");
         await app.ScreenshotAsync(pagina, "afwezigheden-3-jaaroverzicht");
 

@@ -1,5 +1,6 @@
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Diensten;
+using Timesheet.Core.Domein;
 
 namespace Timesheet.Tests;
 
@@ -66,6 +67,32 @@ public sealed class JaaroverzichtTests : IDisposable
         var overzicht = await _overzicht.BerekenAsync(2026);
 
         Assert.Equal(verwachteMinuten, Assert.Single(Dag(overzicht, 2, 3).Klanten, r => r.KlantId == acme).TePresterenMinuten);
+    }
+
+    [Fact]
+    public async Task Alleen_op_de_gekozen_werkdagen_van_de_regeling_is_er_iets_te_presteren()
+    {
+        var acme = (await _klanten.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 24m,
+            Werkdagen.Maandag | Werkdagen.Woensdag | Werkdagen.Zaterdag);
+
+        var overzicht = await _overzicht.BerekenAsync(2026);
+
+        int TePresteren(int dag) => Dag(overzicht, 3, dag).Klanten.Where(k => k.KlantId == acme).Sum(k => k.TePresterenMinuten);
+        // Maart 2026: ma 2, di 3, wo 4, do 5, vr 6, za 7, zo 8
+        Assert.Equal([480, 0, 480, 0, 0, 480, 0], Enumerable.Range(2, 7).Select(TePresteren));
+        Assert.Equal(480 * 13, overzicht.Maanden[2].Totalen.Single(t => t.KlantId == acme).TePresterenMinuten); // 5 ma + 4 wo + 4 za
+    }
+
+    [Fact]
+    public async Task Een_feestdag_op_een_gekozen_werkdag_blijft_zonder_te_presteren_uren()
+    {
+        var acme = (await _klanten.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await _klanten.WeekregelingToevoegenAsync(acme, new DateOnly(2026, 1, 1), 40m, Werkdagen.MaandagTotVrijdag);
+
+        var overzicht = await _overzicht.BerekenAsync(2026);
+
+        Assert.DoesNotContain(Dag(overzicht, 4, 6).Klanten, k => k.TePresterenMinuten > 0); // paasmaandag
     }
 
     [Fact]
