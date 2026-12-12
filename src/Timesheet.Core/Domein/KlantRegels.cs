@@ -11,6 +11,9 @@ public static partial class KlantRegels
     /// <summary>Meer uren dan er in een week zitten kan geen weekregeling zijn.</summary>
     public const decimal MaxWeekuren = 168m;
 
+    /// <summary>Melding als de ingevoerde weekuren geen getal zijn.</summary>
+    public const string WeekurenGeenGetal = "Vul de weekuren in als getal, bv. 37,5.";
+
     /// <summary>Lengte van een hexadecimale kleur in de vorm #rrggbb.</summary>
     public const int KleurLengte = 7;
 

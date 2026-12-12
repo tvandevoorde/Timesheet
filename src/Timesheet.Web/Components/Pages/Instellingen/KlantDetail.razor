@@ -237,7 +237,7 @@ else
     {
         _regelingBewerkId = regeling.Id;
         _regelingVanaf = regeling.GeldigVanaf;
-        _regelingUren = Tijdsweergave.WeekurenInvoer(regeling.WeekMinuten);
+        _regelingUren = Tijdsweergave.WeekurenVoorInvoer(regeling.WeekMinuten);
         _regelingFouten = [];
     }
 
@@ -245,7 +245,7 @@ else
     {
         if (!Tijdsweergave.LeesWeekuren(_regelingUren, out var weekuren))
         {
-            _regelingFouten = ["Vul de weekuren in als getal, bv. 37,5."];
+            _regelingFouten = [KlantRegels.WeekurenGeenGetal];
             return;
         }
         Resultaat resultaat = _regelingBewerkId is { } id

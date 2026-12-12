@@ -12,6 +12,7 @@ public class WeekurenInvoerTests
     [InlineData(" 38,25 ", 38.25)]
     [InlineData("0", 0)]
     [InlineData(",5", 0.5)]
+    [InlineData("-5", -5)]
     public void Weekuren_met_komma_of_punt_als_decimaalteken_worden_gelezen(string tekst, double verwacht)
     {
         Assert.True(Tijdsweergave.LeesWeekuren(tekst, out var weekuren));
@@ -39,6 +40,6 @@ public class WeekurenInvoerTests
     [InlineData(0, "0")]
     public void Weekuren_voor_het_invoerveld_staan_met_een_komma_zonder_eenheid(int weekMinuten, string verwacht)
     {
-        Assert.Equal(verwacht, Tijdsweergave.WeekurenInvoer(weekMinuten));
+        Assert.Equal(verwacht, Tijdsweergave.WeekurenVoorInvoer(weekMinuten));
     }
 }

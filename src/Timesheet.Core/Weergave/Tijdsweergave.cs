@@ -17,16 +17,16 @@ public static class Tijdsweergave
 
     /// <summary>Weekminuten als uren met hoogstens twee decimalen (bv. 2250 → "37,5 u").</summary>
     public static string Weekuren(int weekMinuten) =>
-        WeekurenInvoer(weekMinuten) + " u";
+        WeekurenVoorInvoer(weekMinuten) + " u";
 
     /// <summary>Weekminuten als getal voor het invoerveld, met een decimale komma (bv. 2250 → "37,5").</summary>
-    public static string WeekurenInvoer(int weekMinuten) =>
+    public static string WeekurenVoorInvoer(int weekMinuten) =>
         Berekening.Weekuren.UitMinuten(weekMinuten).ToString("0.##", Cultuur);
 
     /// <summary>
     /// Leest ingevoerde weekuren. Komma en punt gelden allebei als decimaalteken, zodat "37.5" nooit
     /// als 375 gelezen wordt (in nl-BE is de punt een duizendtalscheiding). Duizendtallen en exponenten
-    /// worden niet aanvaard.
+    /// worden niet aanvaard. Een minteken wel, zodat de klantdienst het bereik kan melden.
     /// </summary>
     public static bool LeesWeekuren(string? tekst, out decimal weekuren)
     {
@@ -34,7 +34,7 @@ public static class Tijdsweergave
         if (string.IsNullOrWhiteSpace(tekst))
             return false;
         var genormaliseerd = tekst.Trim().Replace(',', '.');
-        return decimal.TryParse(genormaliseerd, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out weekuren);
+        return decimal.TryParse(genormaliseerd, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out weekuren);
     }
 
     /// <summary>Tijdstip als HH:mm (bv. "09:00").</summary>

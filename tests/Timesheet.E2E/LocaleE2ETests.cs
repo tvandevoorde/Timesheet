@@ -36,6 +36,11 @@ public sealed class LocaleE2ETests(AppFixture app) : IClassFixture<AppFixture>
         await VoegRegelingToeAsync(pagina, "2026-06-01", "veertig");
         await Expect(fouten).ToContainTextAsync("37,5");
         await Expect(regelingen).ToHaveCountAsync(2);
+
+        // Een negatief getal krijgt de bereikmelding van de klantdienst
+        await VoegRegelingToeAsync(pagina, "2026-06-01", "-5");
+        await Expect(fouten).ToContainTextAsync("tussen 0 en 168");
+        await Expect(regelingen).ToHaveCountAsync(2);
         await app.ScreenshotAsync(pagina, "locale-1-weekuren");
     }
 

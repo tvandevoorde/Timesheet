@@ -241,7 +241,7 @@ Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezig
   - Projecten: naam, gearchiveerd; toevoegen/hernoemen/archiveren (verwijderen alleen zonder registraties).
 - **Feestdagen** — `/instellingen/feestdagen/{jaar?}`: jaarnavigatie, lijst datum + naam, toevoegen/aanpassen/verwijderen,
   knop "Belgische feestdagen opnieuw toevoegen", waarschuwing uit 5.3.
-- **Algemeen** — `/instellingen/algemeen`: daghelftgrens (standaard 12:00, stappen van 5 min).
+- **Algemeen** — `/instellingen/algemeen`: daghelftgrens (standaard 12:00, stappen van 5 min) en uitleg over de notatie: datum- en tijdkiezers zijn native browservelden en volgen de browsertaal (Nederlands (België) geeft dd/mm/jjjj en 24 uur); weekuren worden als tekst ingevoerd met een komma (een punt geldt ook als decimaalteken).
 
 ## 8. Tests (`Timesheet.Tests`)
 
