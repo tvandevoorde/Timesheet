@@ -53,7 +53,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
         modelBuilder.Entity<Feestdag>(feestdag =>
         {
             feestdag.ToTable("Feestdagen");
-            feestdag.Property(f => f.Naam).HasMaxLength(Feestdag.MaxNaamLengte);
+            feestdag.Property(f => f.Naam).HasMaxLength(FeestdagRegels.MaxNaamLengte);
             feestdag.HasIndex(f => f.Datum).IsUnique();
         });
 

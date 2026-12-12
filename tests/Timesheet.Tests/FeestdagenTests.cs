@@ -42,9 +42,9 @@ public sealed class FeestdagenTests : IDisposable
         var overzicht = await _overzicht.BerekenAsync(2026);
 
         var dag = Dag(overzicht, nationaleFeestdag);
-        Assert.Equal("Nationale feestdag", dag.Feestdag);
+        Assert.Equal("Nationale feestdag", dag.FeestdagNaam);
         Assert.Empty(dag.Klanten);
-        Assert.Null(Dag(overzicht, nationaleFeestdag.AddDays(1)).Feestdag);
+        Assert.False(Dag(overzicht, nationaleFeestdag.AddDays(1)).IsFeestdag);
         var week = Enumerable.Range(0, 7).Select(i => Dag(overzicht, new DateOnly(2026, 7, 20).AddDays(i))); // ma 20 – zo 26/7
         Assert.Equal(32 * 60, week.SelectMany(d => d.Klanten).Where(k => k.KlantId == acme.Klant).Sum(k => k.TePresterenMinuten));
     }
@@ -136,7 +136,7 @@ public sealed class FeestdagenTests : IDisposable
         Assert.Single(await _registraties.VanDagAsync(dinsdag));
 
         var dag = Dag(await _overzicht.BerekenAsync(2026), dinsdag);
-        Assert.Equal("Vervangdag", dag.Feestdag);
+        Assert.Equal("Vervangdag", dag.FeestdagNaam);
         Assert.Equal(new KlantDag(acme.Klant, GepresteerdeMinuten: 180, TePresterenMinuten: 0), Assert.Single(dag.Klanten));
         var maart = (await _overzicht.BerekenAsync(2026)).Maanden[2].Totalen.Single();
         Assert.Equal((180, 21 * 480), (maart.GepresteerdeMinuten, maart.TePresterenMinuten)); // 22 weekdagen in maart, één feestdag
@@ -153,9 +153,23 @@ public sealed class FeestdagenTests : IDisposable
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         var dagTotaal = await _overzicht.DagTotaalAsync(nationaleFeestdag);
-        Assert.Equal("Nationale feestdag", dagTotaal.Dag.Feestdag);
+        Assert.Equal("Nationale feestdag", dagTotaal.Dag.FeestdagNaam);
         Assert.Equal(new KlantDag(acme.Klant, 90, 0), Assert.Single(dagTotaal.Dag.Klanten));
-        Assert.Null((await _overzicht.DagTotaalAsync(nationaleFeestdag.AddDays(1))).Dag.Feestdag);
+        Assert.False((await _overzicht.DagTotaalAsync(nationaleFeestdag.AddDays(1))).Dag.IsFeestdag);
+    }
+
+    [Fact]
+    public async Task Registraties_van_een_dag_opvragen_maakt_de_feestdagen_van_dat_jaar_aan()
+    {
+        await _registraties.VanDagAsync(new DateOnly(2027, 3, 1));
+
+        // 2026 wordt pas hierna aangemaakt: krijgt 2027 de oudste id's, dan maakte het registratiescherm het jaar aan.
+        var feestdagen2026 = await _feestdagen.VanJaarAsync(2026);
+        var feestdagen2027 = await _feestdagen.VanJaarAsync(2027);
+
+        Assert.Equal(10, feestdagen2027.Count);
+        Assert.True(feestdagen2027.Max(f => f.Id) < feestdagen2026.Min(f => f.Id),
+            "De feestdagen van 2027 hadden al aangemaakt moeten zijn bij het opvragen van de registraties.");
     }
 
     [Fact]
@@ -167,7 +181,7 @@ public sealed class FeestdagenTests : IDisposable
 
         var dag = Dag(await _overzicht.BerekenAsync(2026), wapenstilstand.Datum);
 
-        Assert.Null(dag.Feestdag);
+        Assert.False(dag.IsFeestdag);
         Assert.Equal(new KlantDag(acme.Klant, 0, 480), Assert.Single(dag.Klanten)); // woensdag
     }
 

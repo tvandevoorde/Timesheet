@@ -2,8 +2,6 @@ namespace Timesheet.Core.Domein;
 
 public class Feestdag
 {
-    public const int MaxNaamLengte = 100;
-
     public int Id { get; set; }
     public DateOnly Datum { get; set; }
     public required string Naam { get; set; }

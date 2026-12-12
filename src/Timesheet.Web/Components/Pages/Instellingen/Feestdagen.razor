@@ -12,9 +12,15 @@
 <h1>Feestdagen</h1>
 
 <nav class="jaarnavigatie" aria-label="Jaarnavigatie">
-    <a href="instellingen/feestdagen/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    @if (Kalenderjaar.IsGeldig(_jaar - 1))
+    {
+        <a href="instellingen/feestdagen/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    }
     <span class="actief-jaar">@_jaar</span>
-    <a href="instellingen/feestdagen/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+    @if (Kalenderjaar.IsGeldig(_jaar + 1))
+    {
+        <a href="instellingen/feestdagen/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+    }
 </nav>
 
 @if (_ongeldigJaar)
@@ -33,11 +39,11 @@
     <h2>@(_bewerkId is null ? "Nieuwe feestdag" : "Feestdag aanpassen")</h2>
     <label>
         Datum
-        <input type="date" @bind="_datum" min="@Tijdsweergave.IsoDatum(new DateOnly(_jaar, 1, 1))" max="@Tijdsweergave.IsoDatum(new DateOnly(_jaar, 12, 31))" />
+        <input type="date" @bind="_datum" min="@Tijdsweergave.IsoDatum(Kalenderjaar.EersteDag(_jaar))" max="@Tijdsweergave.IsoDatum(Kalenderjaar.LaatsteDag(_jaar))" />
     </label>
     <label class="feestdagnaam">
         Naam
-        <input @bind="_naam" maxlength="@Feestdag.MaxNaamLengte" />
+        <input @bind="_naam" maxlength="@FeestdagRegels.MaxNaamLengte" />
     </label>
     <div class="acties">
         <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Feestdag toevoegen" : "Feestdag opslaan")</button>
@@ -73,7 +79,7 @@ else
             {
                 <tr class="@(_bewerkId == feestdag.Id ? "in-bewerking" : null)">
                     <td>@Tijdsweergave.Datum(feestdag.Datum)</td>
-                    <td>@feestdag.Datum.ToString("dddd", Tijdsweergave.Cultuur)</td>
+                    <td>@Tijdsweergave.Weekdag(feestdag.Datum)</td>
                     <td>@feestdag.Naam</td>
                     <td class="rij-acties">
                         @if (_verwijderId == feestdag.Id)
@@ -114,7 +120,7 @@ else
     protected override async Task OnParametersSetAsync()
     {
         _jaar = Jaar ?? Klok.Vandaag().Year;
-        _ongeldigJaar = _jaar <= DateOnly.MinValue.Year || _jaar >= DateOnly.MaxValue.Year;
+        _ongeldigJaar = !Kalenderjaar.IsGeldig(_jaar);
         if (_ongeldigJaar)
             return;
         _geladen = false;
@@ -132,7 +138,7 @@ else
         _bewerkId = null;
         _verwijderId = null;
         var vandaag = Klok.Vandaag();
-        _datum = vandaag.Year == _jaar ? vandaag : new DateOnly(_jaar, 1, 1);
+        _datum = vandaag.Year == _jaar ? vandaag : Kalenderjaar.EersteDag(_jaar);
         _naam = "";
         _fouten = [];
     }
