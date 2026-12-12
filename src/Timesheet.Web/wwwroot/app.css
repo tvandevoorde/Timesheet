@@ -39,6 +39,9 @@ h1:focus {
 
 /* Timesheet */
 body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
     margin: 0;
     font-family: "Segoe UI", system-ui, sans-serif;
     font-size: 14px;
@@ -148,9 +151,12 @@ a.knop.secundair { background: #fff; color: #1f2937; }
 .lege-toestand { padding: 1rem; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; max-width: 40rem; }
 .uren-invoer { width: 6rem; }
 
-.jaar-scroll { overflow-x: auto; padding-bottom: 0.5rem; }
+/* Het jaarraster vult de beschikbare hoogte van het venster; bij meer inhoud groeit de pagina gewoon mee. */
+main:has(> .jaar-scroll) { display: flex; flex-direction: column; }
+.jaar-scroll { flex: 1 0 auto; display: flex; overflow-x: auto; padding-bottom: 0.5rem; }
 
 .jaarraster {
+    flex: 1;
     display: grid;
     grid-template-columns: repeat(12, minmax(9.5rem, 1fr));
     gap: 0.4rem;
@@ -160,11 +166,21 @@ a.knop.secundair { background: #fff; color: #1f2937; }
 
 .maand { background: #fff; border: 1px solid #e5e7eb; border-radius: 4px; display: flex; flex-direction: column; }
 .maand h2 { font-size: 0.85rem; margin: 0; padding: 0.3rem 0.4rem; text-transform: capitalize; border-bottom: 1px solid #e5e7eb; }
-.dagen { list-style: none; margin: 0; padding: 0; flex: 1; }
+/* Altijd 31 rijen die de vrije hoogte gelijk verdelen, zodat dag n in elke maand op dezelfde hoogte staat. */
+.dagen {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    display: grid;
+    grid-template-rows: repeat(31, minmax(auto, 1fr));
+}
 
 .dag { border-bottom: 1px solid #f3f4f6; }
 
 .daglink {
+    box-sizing: border-box;
+    height: 100%;
     display: grid;
     grid-template-columns: 1.4rem 1.6rem 1fr;
     align-items: start;

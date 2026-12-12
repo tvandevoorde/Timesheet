@@ -60,7 +60,7 @@ public sealed class JaaroverzichtE2ETests(AppFixture app) : IClassFixture<AppFix
         await Expect(pagina.Locator(".regel")).ToHaveCountAsync(0); // vóór de eerste regeling
     }
 
-    private static ILocator Dag(IPage pagina, string datum) => pagina.Locator($"li.dag[data-datum='{datum}']");
+    internal static ILocator Dag(IPage pagina, string datum) => pagina.Locator($"li.dag[data-datum='{datum}']");
 
     private static async Task VoegRegelingToeAsync(IPage pagina, string vanaf, string uren)
     {
