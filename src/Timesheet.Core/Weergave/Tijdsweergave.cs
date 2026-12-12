@@ -28,6 +28,12 @@ public static class Tijdsweergave
     /// <summary>De volledige naam van de weekdag (bv. "dinsdag").</summary>
     public static string Weekdag(DateOnly datum) => datum.ToString("dddd", Cultuur);
 
+    /// <summary>De verkorte naam van de weekdag, voor het jaaroverzicht (bv. "di").</summary>
+    public static string KorteWeekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
+
+    /// <summary>De naam van een maand (1–12), bv. "februari".</summary>
+    public static string Maand(int maand) => Cultuur.DateTimeFormat.GetMonthName(maand);
+
     /// <summary>Datum voluit met weekdag (bv. "dinsdag 21 juli 2026").</summary>
     public static string LangeDatum(DateOnly datum) => datum.ToString("dddd d MMMM yyyy", Cultuur);
 

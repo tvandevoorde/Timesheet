@@ -39,7 +39,7 @@ public sealed class OpleidingMetKlantTests : IDisposable
 
     private static void AssertGeslaagd(Resultaat resultaat) => Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
 
-    private async Task<Dictionary<int, (int Gepresteerd, int TePresteren)>> DagAsync(DateOnly datum) =>
+    private async Task<Dictionary<int, (int GepresteerdeMinuten, int TePresterenMinuten)>> DagAsync(DateOnly datum) =>
         (await _overzicht.DagTotaalAsync(datum)).Dag.Klanten.ToDictionary(k => k.KlantId, k => (k.GepresteerdeMinuten, k.TePresterenMinuten));
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class OpleidingMetKlantTests : IDisposable
         var opleiding = Assert.Single(await _afwezigheden.VanJaarAsync(2026));
         Assert.Equal((a.Klant, "A"), (opleiding.KlantId, opleiding.KlantCode));
 
-        AssertGeslaagd(await _afwezigheden.AanpassenAsync(opleiding.Id, AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.HeleDag, b.Klant));
+        AssertGeslaagd(await _afwezigheden.AanpassenAsync(opleiding.Id, new AfwezigheidAanpassing(AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.HeleDag, b.Klant)));
 
         var aangepast = Assert.Single(await _afwezigheden.VanJaarAsync(2026));
         Assert.Equal((b.Klant, "B"), (aangepast.KlantId, aangepast.KlantCode));
@@ -143,7 +143,7 @@ public sealed class OpleidingMetKlantTests : IDisposable
         AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Opleiding(Dinsdag, AfwezigheidDeel.HeleDag, a.Klant)));
         var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
 
-        AssertGeslaagd(await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.HeleDag, klantId: null));
+        AssertGeslaagd(await _afwezigheden.AanpassenAsync(id, new AfwezigheidAanpassing(AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.HeleDag, KlantId: null)));
 
         Assert.Null(Assert.Single(await _afwezigheden.VanJaarAsync(2026)).KlantId);
         Assert.Empty(await DagAsync(Dinsdag));
@@ -156,7 +156,7 @@ public sealed class OpleidingMetKlantTests : IDisposable
         AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Opleiding(Dinsdag, AfwezigheidDeel.HeleDag, a.Klant)));
         var id = Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Id;
 
-        var resultaat = await _afwezigheden.AanpassenAsync(id, AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.HeleDag, a.Klant);
+        var resultaat = await _afwezigheden.AanpassenAsync(id, new AfwezigheidAanpassing(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.HeleDag, a.Klant));
 
         Assert.Contains("alleen bij een opleiding", string.Join(" ", resultaat.Fouten));
         Assert.Equal(AfwezigheidSoort.Opleiding, Assert.Single(await _afwezigheden.VanJaarAsync(2026)).Soort);
@@ -172,12 +172,33 @@ public sealed class OpleidingMetKlantTests : IDisposable
         AssertGeslaagd(await _klanten.ArchiverenAsync(a.Klant, gearchiveerd: true));
         var lijst = await _afwezigheden.VanJaarAsync(2026);
 
-        var zelfdeKlant = await _afwezigheden.AanpassenAsync(lijst[0].Id, AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.Voormiddag, a.Klant);
-        var naarGearchiveerd = await _afwezigheden.AanpassenAsync(lijst[1].Id, AfwezigheidSoort.Opleiding, Dinsdag.AddDays(1), AfwezigheidDeel.HeleDag, a.Klant);
+        var zelfdeKlant = await _afwezigheden.AanpassenAsync(lijst[0].Id, new AfwezigheidAanpassing(AfwezigheidSoort.Opleiding, Dinsdag, AfwezigheidDeel.Voormiddag, a.Klant));
+        var naarGearchiveerd = await _afwezigheden.AanpassenAsync(lijst[1].Id, new AfwezigheidAanpassing(AfwezigheidSoort.Opleiding, Dinsdag.AddDays(1), AfwezigheidDeel.HeleDag, a.Klant));
 
         AssertGeslaagd(zelfdeKlant);
         Assert.Contains("gearchiveerd", string.Join(" ", naarGearchiveerd.Fouten));
         Assert.Equal([a.Klant, b.Klant], (await _afwezigheden.VanJaarAsync(2026)).Select(x => x.KlantId));
+    }
+
+    [Fact]
+    public async Task Kiesbare_klanten_zijn_de_actieve_klanten_en_bij_aanpassen_ook_de_gearchiveerde_klant_van_die_opleiding()
+    {
+        var b = await KlantMetProjectAsync("Beta", "B", 16m);
+        var a = await KlantMetProjectAsync("Acme", "A", 40m);
+        var c = await KlantMetProjectAsync("Gamma", "C", 8m);
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Opleiding(Dinsdag, AfwezigheidDeel.HeleDag, a.Klant)));
+        AssertGeslaagd(await _afwezigheden.ToevoegenAsync(Opleiding(Dinsdag.AddDays(1), AfwezigheidDeel.HeleDag, b.Klant)));
+        AssertGeslaagd(await _klanten.ArchiverenAsync(a.Klant, gearchiveerd: true));
+        AssertGeslaagd(await _klanten.ArchiverenAsync(c.Klant, gearchiveerd: true));
+        var lijst = await _afwezigheden.VanJaarAsync(2026);
+
+        var nieuw = await _afwezigheden.KiesbareKlantenAsync();
+        var opleidingMetA = await _afwezigheden.KiesbareKlantenAsync(lijst[0].Id);
+        var opleidingMetB = await _afwezigheden.KiesbareKlantenAsync(lijst[1].Id);
+
+        Assert.Equal([new KlantKeuze(b.Klant, "B", "Beta")], nieuw);
+        Assert.Equal([new KlantKeuze(a.Klant, "A", "Acme", Gearchiveerd: true), new KlantKeuze(b.Klant, "B", "Beta")], opleidingMetA);
+        Assert.Equal(nieuw, opleidingMetB);
     }
 
     [Fact]

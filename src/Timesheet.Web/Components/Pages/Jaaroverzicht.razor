@@ -1,9 +1,9 @@
 @page "/"
 @page "/jaar/{Jaar:int}"
-@using System.Globalization
 @using Timesheet.Core
 @using Timesheet.Core.Berekening
 @using Timesheet.Core.Diensten
+@using Timesheet.Core.Domein
 @using Timesheet.Core.Weergave
 @inject JaaroverzichtDienst JaaroverzichtDienst
 @inject TimeProvider Klok
@@ -13,12 +13,22 @@
 <h1 class="visueel-verborgen">Jaaroverzicht</h1>
 
 <nav class="jaarnavigatie" aria-label="Jaarnavigatie">
-    <a href="jaar/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    @if (Kalenderjaar.IsGeldig(_jaar - 1))
+    {
+        <a href="jaar/@(_jaar - 1)" class="knop secundair">◀ @(_jaar - 1)</a>
+    }
     <span class="actief-jaar">@_jaar</span>
-    <a href="jaar/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+    @if (Kalenderjaar.IsGeldig(_jaar + 1))
+    {
+        <a href="jaar/@(_jaar + 1)" class="knop secundair">@(_jaar + 1) ▶</a>
+    }
 </nav>
 
-@if (_overzicht is null)
+@if (_ongeldigJaar)
+{
+    <p class="lege-toestand">@_jaar is geen geldig jaar. <a href="./">Naar dit jaar</a></p>
+}
+else if (_overzicht is null)
 {
     <p>Laden…</p>
 }
@@ -36,7 +46,7 @@ else
             @foreach (var maand in _overzicht.Maanden)
             {
                 <section class="maand" data-maand="@maand.Maand">
-                    <h2>@Cultuur.DateTimeFormat.GetMonthName(maand.Maand)</h2>
+                    <h2>@Tijdsweergave.Maand(maand.Maand)</h2>
                     <ol class="dagen">
                         @foreach (var dag in maand.Dagen)
                         {
@@ -44,7 +54,7 @@ else
                             <li class="@DagKlassen(dag)" data-datum="@iso">
                                 <a href="registraties/@iso" class="daglink" title="Registraties van @Tijdsweergave.Datum(dag.Datum)">
                                     <span class="dagnummer">@dag.Datum.Day</span>
-                                    <span class="weekdag">@Weekdag(dag.Datum)</span>
+                                    <span class="weekdag">@Tijdsweergave.KorteWeekdag(dag.Datum)</span>
                                     <span class="regels">
                                         @if (dag.FeestdagNaam is { } feestdag)
                                         {
@@ -56,7 +66,7 @@ else
                                                behalve voor de klant van een opleiding met klant (gepresteerd = te presteren, bv. A 8:00/8:00).
                                                Bij een halve dag blijven de klantregels staan, met een label ½V of ½N. *@
                                             <span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)"
-                                                  title="@Titel(afwezigheid)">@Afwezigheidsweergave.Label(afwezigheid)</span>
+                                                  title="@Afwezigheidsweergave.Titel(afwezigheid, _overzicht.Klanten)">@Afwezigheidsweergave.Label(afwezigheid)</span>
                                         }
                                         @foreach (var klantDag in dag.Klanten)
                                         {
@@ -84,28 +94,22 @@ else
 }
 
 @code {
-    private static CultureInfo Cultuur => Tijdsweergave.Cultuur;
-
     [Parameter]
     public int? Jaar { get; set; }
 
     private int _jaar;
+    private bool _ongeldigJaar;
     private Timesheet.Core.Diensten.Jaaroverzicht? _overzicht;
 
     protected override async Task OnParametersSetAsync()
     {
         _jaar = Jaar ?? Klok.Vandaag().Year;
         _overzicht = null;
+        _ongeldigJaar = !Kalenderjaar.IsGeldig(_jaar);
+        if (_ongeldigJaar)
+            return;
         _overzicht = await JaaroverzichtDienst.BerekenAsync(_jaar);
     }
-
-    /// <summary>Tooltip van een afwezigheid, bij een opleiding met klant aangevuld met de klantcode (bv. "Opleiding, voormiddag, voor A").</summary>
-    private string Titel(DagAfwezigheid afwezigheid) =>
-        afwezigheid.KlantId is { } klantId && _overzicht!.Klanten.TryGetValue(klantId, out var klant)
-            ? $"{Afwezigheidsweergave.Naam(afwezigheid)}, voor {klant.Code}"
-            : Afwezigheidsweergave.Naam(afwezigheid);
-
-    private static string Weekdag(DateOnly datum) => Cultuur.DateTimeFormat.GetAbbreviatedDayName(datum.DayOfWeek);
 
     private static string DagKlassen(DagOverzicht dag) =>
         string.Join(' ', new[] { "dag", dag.IsWeekend ? "weekend" : null, dag.IsFeestdag ? "feestdag" : null, dag.IsVandaag ? "vandaag" : null }.Where(k => k is not null));

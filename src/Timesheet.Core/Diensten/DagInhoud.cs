@@ -11,17 +11,17 @@ internal static class DagInhoud
 {
     /// <summary>
     /// Per dag de registraties, gesorteerd op start, als "AC 09:00–10:30 Overleg";
-    /// met <paramref name="alleen"/> enkel de registraties (datum, start, stop) die daaraan voldoen.
+    /// met <paramref name="registratieFilter"/> enkel de registraties waarvan (datum, start, stop) daaraan voldoet.
     /// </summary>
     public static async Task<Dictionary<DateOnly, List<string>>> RegistratiesAsync(
-        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, Func<DateOnly, TimeOnly, TimeOnly, bool>? alleen = null)
+        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, Func<DateOnly, TimeOnly, TimeOnly, bool>? registratieFilter = null)
     {
         var registraties = await db.Registraties
             .Where(r => dagen.Contains(r.Datum))
             .Select(r => new { r.Datum, r.Start, r.Stop, r.Omschrijving, KlantCode = r.Project.Klant.Code })
             .ToListAsync();
         return registraties
-            .Where(r => alleen is null || alleen(r.Datum, r.Start, r.Stop))
+            .Where(r => registratieFilter is null || registratieFilter(r.Datum, r.Start, r.Stop))
             .GroupBy(r => r.Datum)
             .ToDictionary(
                 g => g.Key,

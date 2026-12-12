@@ -5,7 +5,6 @@
 @using Timesheet.Core.Domein
 @using Timesheet.Core.Weergave
 @inject AfwezigheidDienst AfwezigheidDienst
-@inject KlantDienst KlantDienst
 @inject TimeProvider Klok
 
 <PageTitle>Afwezigheden @_jaar</PageTitle>
@@ -71,7 +70,7 @@
         <select @bind="_deel">
             @foreach (var deel in Enum.GetValues<AfwezigheidDeel>())
             {
-                <option value="@deel" disabled="@(deel != AfwezigheidDeel.HeleDag && !IsLosseDag)">@DeelNaam(deel)</option>
+                <option value="@deel" disabled="@(deel != AfwezigheidDeel.HeleDag && !IsLosseDag)">@Afwezigheidsweergave.DeelNaam(deel)</option>
             }
         </select>
     </label>
@@ -81,7 +80,7 @@
             Klant
             <select @bind="_klantId">
                 <option value="">Geen klant</option>
-                @foreach (var klant in KiesbareKlanten)
+                @foreach (var klant in _klanten)
                 {
                     <option value="@klant.Id">@klant.Code – @klant.Naam@(klant.Gearchiveerd ? " (gearchiveerd)" : "")</option>
                 }
@@ -92,7 +91,7 @@
         <button @onclick="OpslaanAsync">@(_bewerkId is null ? "Afwezigheid toevoegen" : "Afwezigheid opslaan")</button>
         @if (_bewerkId is not null)
         {
-            <button class="secundair" @onclick="FormulierLeegmaken">Annuleren</button>
+            <button class="secundair" @onclick="AnnulerenAsync">Annuleren</button>
         }
     </div>
     <p class="volle-breedte hulptekst">Een afwezigheid geldt voor alle klanten. Een voormiddag of namiddag kan alleen voor één dag (van = tot); een periode slaat weekends en feestdagen over.
@@ -131,7 +130,7 @@
                     <td>@Tijdsweergave.Datum(afwezigheid.Datum)</td>
                     <td>@Tijdsweergave.Weekdag(afwezigheid.Datum)</td>
                     <td><span class="label label-afwezigheid @Afwezigheidsweergave.CssKlasse(afwezigheid.Soort)">@Afwezigheidsweergave.Naam(afwezigheid.Soort)</span></td>
-                    <td>@DeelNaam(afwezigheid.Deel)</td>
+                    <td>@Afwezigheidsweergave.DeelNaam(afwezigheid.Deel)</td>
                     <td class="klant">@afwezigheid.KlantCode</td>
                     <td class="rij-acties">
                         @if (_verwijderId == afwezigheid.Id)
@@ -142,7 +141,7 @@
                         }
                         else
                         {
-                            <button class="secundair" @onclick="() => Bewerken(afwezigheid)">Aanpassen</button>
+                            <button class="secundair" @onclick="() => BewerkenAsync(afwezigheid)">Aanpassen</button>
                             <button class="secundair" @onclick="() => _verwijderId = afwezigheid.Id">Verwijderen</button>
                         }
                     </td>
@@ -167,9 +166,8 @@
     private DateOnly _tot;
     private AfwezigheidDeel _deel;
     private int? _klantId;
-    private IReadOnlyList<KlantItem> _klanten = [];
+    private IReadOnlyList<KlantKeuze> _klanten = [];
     private int? _bewerkId;
-    private int? _bewerkKlantId;
     private int? _verwijderId;
     private IReadOnlyList<string> _fouten = [];
     private string? _melding;
@@ -191,15 +189,8 @@
     {
         _afwezigheden = await AfwezigheidDienst.VanJaarAsync(_jaar);
         _totalen = await AfwezigheidDienst.TotalenAsync(_jaar);
-        _klanten = await KlantDienst.LijstAsync(inclusiefGearchiveerd: true);
+        _klanten = await AfwezigheidDienst.KiesbareKlantenAsync(_bewerkId);
     }
-
-    /// <summary>
-    /// De actieve klanten, gesorteerd op code; bij het aanpassen ook de (intussen gearchiveerde) klant van die opleiding,
-    /// zodat ze die kan behouden.
-    /// </summary>
-    private IEnumerable<KlantItem> KiesbareKlanten =>
-        _klanten.Where(k => !k.Gearchiveerd || k.Id == _bewerkKlantId).OrderBy(k => k.Code, StringComparer.Ordinal);
 
     /// <summary>Alleen een opleiding kan een klant hebben: bij een ander soort valt de gekozen klant weg.</summary>
     private void SoortGewijzigd()
@@ -221,17 +212,9 @@
     /// <summary>VM/NM kan alleen bij één dag; bij het aanpassen is er altijd maar één datum.</summary>
     private bool IsLosseDag => _bewerkId is not null || _van == _tot;
 
-    /// <summary>"Hele dag", "Voormiddag", "Namiddag".</summary>
-    private static string DeelNaam(AfwezigheidDeel deel)
-    {
-        var naam = Afwezigheidsweergave.Deel(deel);
-        return char.ToUpper(naam[0], Tijdsweergave.Cultuur) + naam[1..];
-    }
-
     private void FormulierLeegmaken()
     {
         _bewerkId = null;
-        _bewerkKlantId = null;
         _verwijderId = null;
         _soort = null;
         _klantId = null;
@@ -242,7 +225,7 @@
         _fouten = [];
     }
 
-    private void Bewerken(AfwezigheidItem afwezigheid)
+    private async Task BewerkenAsync(AfwezigheidItem afwezigheid)
     {
         _verwijderId = null;
         _bewerkId = afwezigheid.Id;
@@ -251,9 +234,15 @@
         _tot = afwezigheid.Datum;
         _deel = afwezigheid.Deel;
         _klantId = afwezigheid.KlantId;
-        _bewerkKlantId = afwezigheid.KlantId;
         _fouten = [];
         _melding = null;
+        _klanten = await AfwezigheidDienst.KiesbareKlantenAsync(afwezigheid.Id);
+    }
+
+    private async Task AnnulerenAsync()
+    {
+        FormulierLeegmaken();
+        _klanten = await AfwezigheidDienst.KiesbareKlantenAsync();
     }
 
     private async Task OpslaanAsync()
@@ -261,7 +250,7 @@
         _melding = null;
         if (_bewerkId is { } id)
         {
-            var resultaat = await AfwezigheidDienst.AanpassenAsync(id, _soort, _van, _deel, _klantId);
+            var resultaat = await AfwezigheidDienst.AanpassenAsync(id, new AfwezigheidAanpassing(_soort, _van, _deel, _klantId));
             _fouten = resultaat.Fouten;
             if (!resultaat.Geslaagd)
                 return;

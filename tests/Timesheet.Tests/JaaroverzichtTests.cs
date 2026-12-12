@@ -30,6 +30,30 @@ public sealed class JaaroverzichtTests : IDisposable
         overzicht.Maanden[maand - 1].Dagen[dag - 1];
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(10000)]
+    public async Task Een_ongeldig_jaar_geeft_een_leeg_overzicht(int jaar)
+    {
+        await KlantMetRegelingAsync("Acme", "AC", 40m, new DateOnly(2026, 1, 1));
+
+        var overzicht = await _overzicht.BerekenAsync(jaar);
+
+        Assert.Empty(overzicht.Maanden);
+    }
+
+    [Fact]
+    public async Task Het_laatste_geldige_jaar_loopt_tot_en_met_31_december_9999()
+    {
+        await KlantMetRegelingAsync("Acme", "AC", 40m, new DateOnly(2026, 1, 1));
+
+        var overzicht = await _overzicht.BerekenAsync(9999);
+        var laatsteDag = await _overzicht.DagTotaalAsync(DateOnly.MaxValue);
+
+        Assert.Equal(DateOnly.MaxValue, overzicht.Maanden[^1].Dagen[^1].Datum);
+        Assert.Equal(480, Assert.Single(laatsteDag.Dag.Klanten).TePresterenMinuten); // vrijdag 31/12/9999
+    }
+
+    [Theory]
     [InlineData("38", 456)]   // 7:36
     [InlineData("37.7", 452)] // 452,4 → 452
     [InlineData("37.9", 455)] // 454,8 → 455
