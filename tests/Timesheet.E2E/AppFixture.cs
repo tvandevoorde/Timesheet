@@ -9,8 +9,13 @@ namespace Timesheet.E2E;
 /// Start de echte Timesheet-webapp op een vrije poort met een lege, tijdelijke databank,
 /// en een headless Chromium via Playwright. Eén instantie per testklasse (IClassFixture), zodat scenario's elkaars gegevens niet zien.
 /// </summary>
-public sealed class AppFixture : IAsyncLifetime
+public class AppFixture : IAsyncLifetime
 {
+    /// <summary>
+    /// De versie die de app toont (via <c>Timesheet:Versie</c>). Null: geen ingestelde versie, zoals bij een lokale build.
+    /// </summary>
+    protected virtual string? Versie => null;
+
     private Process? _app;
     private IPlaywright? _playwright;
     private readonly string _werkmap = Path.Combine(Path.GetTempPath(), "timesheet-e2e-" + Guid.NewGuid().ToString("N"));
@@ -42,6 +47,8 @@ public sealed class AppFixture : IAsyncLifetime
         // Aanmelden zonder Google: alleen in Development en alleen met deze expliciete instelling.
         start.Environment["Authenticatie__TestLogin"] = "true";
         start.Environment["Authenticatie__ToegelatenEmails__0"] = ToegelatenEmail;
+        if (Versie is not null)
+            start.Environment["Timesheet__Versie"] = Versie;
 
         _app = Process.Start(start) ?? throw new InvalidOperationException("Kon de webapp niet starten.");
         _app.BeginOutputReadLine();

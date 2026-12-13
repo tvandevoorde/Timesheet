@@ -39,6 +39,12 @@
     color: #9ca3af;
 }
 
+.versie {
+    flex-basis: 100%;
+    font-size: 0.7rem;
+    color: #6b7280;
+}
+
 .aangemeld button {
     padding: 0.15rem 0.6rem;
 }

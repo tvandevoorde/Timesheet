@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -98,7 +99,13 @@ public static class Aanmelding
     {
         var toegang = app.Services.GetRequiredService<ToegangsConfiguratie>();
 
-        app.MapHealthChecks("/health").AllowAnonymous();
+        // Statuscode blijft het standaardgedrag (200 als gezond): timesheet-activeer.sh en de E2E-fixture kijken daarnaar.
+        var versie = app.Services.GetRequiredService<AppVersie>();
+        app.MapHealthChecks("/health", new HealthCheckOptions
+        {
+            ResponseWriter = (context, rapport) =>
+                context.Response.WriteAsJsonAsync(new { status = rapport.Status.ToString(), versie = versie.Tekst }),
+        }).AllowAnonymous();
 
         if (toegang.HeeftGoogle)
         {

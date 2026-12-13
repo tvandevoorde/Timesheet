@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core;
 using Timesheet.Core.Data;
 using Timesheet.Core.Gebruikers;
+using Timesheet.Web;
 using Timesheet.Web.Components;
 using Timesheet.Web.Toegang;
 
@@ -20,6 +21,7 @@ Directory.CreateDirectory(dataMap);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddTimesheetCore(databankPad);
+builder.Services.AddSingleton(AppVersie.Lees(builder.Configuration));
 builder.VoegAanmeldingToe(builder.Configuration["Timesheet:SleutelMap"] ?? Path.Combine(dataMap, "keys"));
 
 var app = builder.Build();

@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject AppVersie Versie
 
 <nav class="menubalk">
     <span class="app-naam">Timesheet</span>
@@ -21,6 +22,8 @@
             </form>
         </Authorized>
     </AuthorizeView>
+    @* Buiten AuthorizeView: ook zichtbaar op de aanmeldpagina en "geen toegang". *@
+    <small class="versie" title="Versie">@Versie.Tekst</small>
 </nav>
 
 @* data-interactief: laat end-to-end tests wachten tot de pagina interactief is. *@
