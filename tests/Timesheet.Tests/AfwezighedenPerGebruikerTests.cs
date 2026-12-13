@@ -105,6 +105,40 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
     }
 
     [Fact]
+    public async Task B_kan_de_afwezigheid_van_A_niet_aanpassen_of_verwijderen()
+    {
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));
+        var vanA = Assert.Single(await _afwezighedenA.VanJaarAsync(2026)).Id;
+        var aanpassing = new AfwezigheidAanpassing(AfwezigheidSoort.Ziekte, Woensdag, AfwezigheidDeel.Voormiddag);
+
+        foreach (var actie in new Func<int, Task<Resultaat>>[] { id => _afwezighedenB.AanpassenAsync(id, aanpassing), _afwezighedenB.VerwijderenAsync })
+        {
+            var onbestaand = await actie(999);
+            var resultaat = await actie(vanA);
+            Assert.False(resultaat.Geslaagd);
+            Assert.Equal(onbestaand.Fouten, resultaat.Fouten);
+        }
+
+        Assert.Equal([(Dinsdag, AfwezigheidSoort.Verlof, AfwezigheidDeel.HeleDag)],
+            (await _afwezighedenA.VanJaarAsync(2026)).Select(a => (a.Datum, a.Soort, a.Deel)));
+    }
+
+    [Fact]
+    public async Task B_kan_geen_opleiding_toevoegen_of_aanpassen_naar_de_klant_van_A()
+    {
+        var acme = (await new KlantDienst(_db, _klok, _a).AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await GeslaagdAsync(_afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Opleiding, Maandag)));
+        var opleidingB = Assert.Single(await _afwezighedenB.VanJaarAsync(2026)).Id;
+
+        var toegevoegd = await _afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Opleiding, Dinsdag) with { KlantId = acme });
+        var aangepast = await _afwezighedenB.AanpassenAsync(opleidingB, new AfwezigheidAanpassing(AfwezigheidSoort.Opleiding, Maandag, AfwezigheidDeel.HeleDag, acme));
+
+        Assert.Equal(["Deze klant bestaat niet (meer)."], toegevoegd.Fouten);
+        Assert.Equal(["Deze klant bestaat niet (meer)."], aangepast.Fouten);
+        Assert.Null(Assert.Single(await _afwezighedenB.VanJaarAsync(2026)).KlantId);
+    }
+
+    [Fact]
     public async Task B_kan_zijn_afwezigheid_verplaatsen_naar_een_dag_waarop_A_afwezig_is()
     {
         await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));

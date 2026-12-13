@@ -98,7 +98,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             return Resultaat.Mislukt(invoerFouten);
 
         await using var db = await contextFactory.CreateDbContextAsync();
-        var afwezigheid = await db.Afwezigheden.FindAsync(id);
+        var afwezigheid = await VanHuidigeGebruikerAsync(db, id);
         if (afwezigheid is null)
             return Resultaat.Mislukt([AfwezigheidBestaatNiet]);
 
@@ -126,13 +126,20 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     public async Task<Resultaat> VerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var afwezigheid = await db.Afwezigheden.FindAsync(id);
+        var afwezigheid = await VanHuidigeGebruikerAsync(db, id);
         if (afwezigheid is null)
             return Resultaat.Mislukt([AfwezigheidBestaatNiet]);
 
         db.Afwezigheden.Remove(afwezigheid);
         await db.SaveChangesAsync();
         return Resultaat.Ok();
+    }
+
+    /// <summary>De afwezigheid met dit id, alleen als ze van de huidige gebruiker is: die van een andere gebruiker "bestaat niet".</summary>
+    private async Task<Afwezigheid?> VanHuidigeGebruikerAsync(TimesheetDbContext db, int id)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return await db.Afwezigheden.SingleOrDefaultAsync(a => a.Id == id && a.GebruikerId == gebruikerId);
     }
 
     /// <summary>
