@@ -145,6 +145,16 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     private async Task<Registratie?> EigenRegistratieAsync(TimesheetDbContext db, int id) =>
         await EigenRegistraties(db, await huidigeGebruiker.IdAsync()).SingleOrDefaultAsync(r => r.Id == id);
 
+    /// <summary>De eigen afwezigheden op een dag, voormiddag vóór namiddag; die van een collega beperken je registraties niet.</summary>
+    private static async Task<List<DagAfwezigheid>> EigenAfwezighedenOpAsync(TimesheetDbContext db, int gebruikerId, DateOnly datum)
+    {
+        var afwezigheden = await db.Afwezigheden
+            .Where(a => a.Datum == datum && a.GebruikerId == gebruikerId)
+            .Select(a => new { a.Soort, a.Deel })
+            .ToListAsync();
+        return afwezigheden.OrderBy(a => a.Deel).Select(a => new DagAfwezigheid(a.Soort, a.Deel)).ToList();
+    }
+
     /// <summary>Validatieregels uit plan.md §5.1, binnen de gegevens van de huidige gebruiker.</summary>
     private async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
     {
@@ -194,7 +204,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
             }
         }
 
-        var afwezigheden = (await DagInhoud.AfwezighedenAsync(db, [invoer.Datum])).GetValueOrDefault(invoer.Datum) ?? [];
+        var afwezigheden = await EigenAfwezighedenOpAsync(db, gebruikerId, invoer.Datum);
         var grens = await InstellingenDienst.DaghelftGrensAsync(db);
         if (AfwezigheidFout(invoer, afwezigheden, grens) is { } afwezigheidFout)
             fouten.Add(afwezigheidFout);

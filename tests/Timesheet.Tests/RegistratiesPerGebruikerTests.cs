@@ -1,4 +1,5 @@
 using Timesheet.Core.Diensten;
+using Timesheet.Core.Domein;
 
 namespace Timesheet.Tests;
 
@@ -12,6 +13,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
     private readonly KlantDienst _klantenB;
     private readonly RegistratieDienst _registratiesA;
     private readonly RegistratieDienst _registratiesB;
+    private readonly AfwezigheidDienst _afwezighedenA;
 
     public RegistratiesPerGebruikerTests()
     {
@@ -22,6 +24,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
         _klantenB = new KlantDienst(_db, klok, b);
         _registratiesA = new RegistratieDienst(_db, a);
         _registratiesB = new RegistratieDienst(_db, b);
+        _afwezighedenA = new AfwezigheidDienst(_db, a);
     }
 
     public void Dispose() => _db.Dispose();
@@ -50,6 +53,16 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
         var acme = await KlantMetProjectAsync(_klantenA);
         var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
         await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acme, "10:00", "12:00")));
+
+        await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(beta, "10:00", "12:00")));
+    }
+
+    [Fact]
+    public async Task Het_verlof_van_A_blokkeert_de_registratie_van_B_niet()
+    {
+        var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
+        var verlof = await _afwezighedenA.ToevoegenAsync(new AfwezigheidInvoer(AfwezigheidSoort.Verlof, Dinsdag, Dinsdag));
+        Assert.True(verlof.Geslaagd, string.Join("; ", verlof.Fouten));
 
         await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(beta, "10:00", "12:00")));
     }
