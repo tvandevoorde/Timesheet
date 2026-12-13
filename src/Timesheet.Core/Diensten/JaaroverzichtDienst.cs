@@ -48,34 +48,36 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
         return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id), await InstellingenDienst.DaghelftGrensAsync(db));
     }
 
-    /// <summary>Per dag van de periode de zichtbare klanten met gepresteerde en te presteren minuten.</summary>
+    /// <summary>Per dag van de periode de zichtbare klanten van de huidige gebruiker met gepresteerde en te presteren minuten.</summary>
     private async Task<(List<OverzichtKlant> Klanten, List<DagOverzicht> Dagen)> BerekenDagenAsync(DateOnly van, DateOnly tot)
     {
-        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), van, tot))
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, gebruikerId, van, tot))
             .ToDictionary(f => f.Datum, f => f.Naam);
 
         await using var db = await contextFactory.CreateDbContextAsync();
 
         var klanten = await db.Klanten
+            .Where(k => k.GebruikerId == gebruikerId)
             .OrderBy(k => k.Code)
             .Select(k => new OverzichtKlant(k.Id, k.Code, k.Kleur))
             .ToListAsync();
 
         var regelingen = (await db.Weekregelingen
-                .Where(w => w.GeldigVanaf <= tot)
+                .Where(w => w.Klant.GebruikerId == gebruikerId && w.GeldigVanaf <= tot)
                 .Select(w => new { w.KlantId, w.GeldigVanaf, w.WeekMinuten, w.Werkdagen })
                 .ToListAsync())
             .ToLookup(w => w.KlantId, w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten, w.Werkdagen));
 
         var gepresteerdeMinuten = (await db.Registraties
-                .Where(r => r.Datum >= van && r.Datum <= tot)
+                .Where(r => r.Project.Klant.GebruikerId == gebruikerId && r.Datum >= van && r.Datum <= tot)
                 .Select(r => new { r.Project.KlantId, r.Datum, r.Start, r.Stop })
                 .ToListAsync())
             .GroupBy(r => (r.KlantId, r.Datum))
             .ToDictionary(g => g.Key, g => TePresterenBerekening.GepresteerdeMinuten(g.Select(r => (r.Start, r.Stop))));
 
         var afwezigheden = (await db.Afwezigheden
-                .Where(a => a.Datum >= van && a.Datum <= tot)
+                .Where(a => a.GebruikerId == gebruikerId && a.Datum >= van && a.Datum <= tot)
                 .Select(a => new { a.Datum, a.Soort, a.Deel, a.KlantId })
                 .ToListAsync())
             .ToLookup(a => a.Datum, a => new DagAfwezigheid(a.Soort, a.Deel, a.KlantId));

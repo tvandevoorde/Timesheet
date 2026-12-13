@@ -14,6 +14,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
     private readonly RegistratieDienst _registratiesA;
     private readonly RegistratieDienst _registratiesB;
     private readonly AfwezigheidDienst _afwezighedenA;
+    private readonly JaaroverzichtDienst _overzichtB;
 
     public RegistratiesPerGebruikerTests()
     {
@@ -25,6 +26,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
         _registratiesA = new RegistratieDienst(_db, a);
         _registratiesB = new RegistratieDienst(_db, b);
         _afwezighedenA = new AfwezigheidDienst(_db, a);
+        _overzichtB = new JaaroverzichtDienst(_db, klok, b);
     }
 
     public void Dispose() => _db.Dispose();
@@ -89,6 +91,21 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
 
         Assert.Equal(["Van B"], (await _registratiesB.VanDagAsync(Dinsdag)).Select(r => r.Omschrijving));
         Assert.Equal(["Van A"], (await _registratiesA.VanDagAsync(Dinsdag)).Select(r => r.Omschrijving));
+    }
+
+    [Fact]
+    public async Task Het_dagtotaal_van_B_bevat_de_uren_van_A_niet()
+    {
+        var acmeA = await KlantMetProjectAsync(_klantenA, "Acme", "AC");
+        var acmeB = await KlantMetProjectAsync(_klantenB, "Acme", "AC");
+        await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acmeA, "09:00", "12:00")));
+        await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(acmeB, "10:00", "11:00")));
+
+        var dagB = await _overzichtB.DagTotaalAsync(Dinsdag);
+
+        var klant = Assert.Single(dagB.Dag.Klanten);
+        Assert.Equal((acmeB.Klant, 60, 480), (klant.KlantId, klant.GepresteerdeMinuten, klant.TePresterenMinuten));
+        Assert.Equal([acmeB.Klant], dagB.Klanten.Keys);
     }
 
     /// <summary>B krijgt bij A's id dezelfde fout als bij een onbestaand id.</summary>
