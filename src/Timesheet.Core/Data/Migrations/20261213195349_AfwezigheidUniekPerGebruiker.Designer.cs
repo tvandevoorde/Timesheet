@@ -11,8 +11,8 @@ using Timesheet.Core.Data;
 namespace Timesheet.Core.Data.Migrations;
 
 [DbContext(typeof(TimesheetDbContext))]
-[Migration("20261213195155_AfwezigheidUniekPerGebruiker")]
-partial class _20261213195155_AfwezigheidUniekPerGebruiker
+[Migration("20261213195349_AfwezigheidUniekPerGebruiker")]
+partial class _20261213195349_AfwezigheidUniekPerGebruiker
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -74,25 +74,28 @@ partial class _20261213195155_AfwezigheidUniekPerGebruiker
 
                 b.HasKey("Id");
 
-                b.HasIndex("Datum")
+                b.HasIndex("GebruikerId", "Datum")
                     .IsUnique();
-
-                b.HasIndex("GebruikerId");
 
                 b.ToTable("Feestdagen");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.FeestdagJaar", b =>
             {
-                b.Property<int>("Jaar")
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("GebruikerId")
                     .HasColumnType("INTEGER");
 
-                b.HasKey("Jaar");
+                b.Property<int>("Jaar")
+                    .HasColumnType("INTEGER");
 
-                b.HasIndex("GebruikerId");
+                b.HasKey("Id");
+
+                b.HasIndex("GebruikerId", "Jaar")
+                    .IsUnique();
 
                 b.ToTable("FeestdagJaren");
             });
@@ -122,6 +125,7 @@ partial class _20261213195155_AfwezigheidUniekPerGebruiker
         modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
             {
                 b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
                 b.Property<TimeOnly>("DaghelftGrens")
@@ -132,7 +136,8 @@ partial class _20261213195155_AfwezigheidUniekPerGebruiker
 
                 b.HasKey("Id");
 
-                b.HasIndex("GebruikerId");
+                b.HasIndex("GebruikerId")
+                    .IsUnique();
 
                 b.ToTable("Instellingen");
             });

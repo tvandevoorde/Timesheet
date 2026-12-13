@@ -175,7 +175,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ", botsend.Select(a =>
                 $"{Tijdsweergave.DagEnDatum(a.Datum)} ({string.Join("; ", a.Afwezigheden.Select(Afwezigheidsweergave.Naam))})")) + ".");
 
-        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db, await huidigeGebruiker.IdAsync());
         var registraties = await DagInhoud.RegistratiesAsync(db, dagen, registratieFilter: (datum, start, stop) =>
             !AfwezigheidRegels.RegistratieToegestaan(
                 AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens),

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Timesheet.Core.Data.Migrations;
 
 /// <inheritdoc />
-public partial class _20261213195155_AfwezigheidUniekPerGebruiker : Migration
+public partial class _20261213195349_AfwezigheidUniekPerGebruiker : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)

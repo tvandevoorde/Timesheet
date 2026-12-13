@@ -15,7 +15,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213195155_AfwezigheidUniekPerGebruiker";
+    public override string LastMigrationId => "20261213195349_AfwezigheidUniekPerGebruiker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -76,25 +76,28 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("Datum")
+                b.HasIndex("GebruikerId", "Datum")
                     .IsUnique();
-
-                b.HasIndex("GebruikerId");
 
                 b.ToTable("Feestdagen");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.FeestdagJaar", b =>
             {
-                b.Property<int>("Jaar")
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("GebruikerId")
                     .HasColumnType("INTEGER");
 
-                b.HasKey("Jaar");
+                b.Property<int>("Jaar")
+                    .HasColumnType("INTEGER");
 
-                b.HasIndex("GebruikerId");
+                b.HasKey("Id");
+
+                b.HasIndex("GebruikerId", "Jaar")
+                    .IsUnique();
 
                 b.ToTable("FeestdagJaren");
             });
@@ -124,6 +127,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
             {
                 b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
                 b.Property<TimeOnly>("DaghelftGrens")
@@ -134,7 +138,8 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("GebruikerId");
+                b.HasIndex("GebruikerId")
+                    .IsUnique();
 
                 b.ToTable("Instellingen");
             });
