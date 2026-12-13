@@ -134,7 +134,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     }
 
     /// <summary>Validatieregels uit plan.md §5.1.</summary>
-    private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
+    private async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
     {
         var fouten = new List<string>();
 
@@ -181,7 +181,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         }
 
         var afwezigheden = (await DagInhoud.AfwezighedenAsync(db, [invoer.Datum])).GetValueOrDefault(invoer.Datum) ?? [];
-        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db, await huidigeGebruiker.IdAsync());
         if (AfwezigheidFout(invoer, afwezigheden, grens) is { } afwezigheidFout)
             fouten.Add(afwezigheidFout);
 
