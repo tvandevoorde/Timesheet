@@ -8,6 +8,7 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
 {
     private static readonly DateOnly Maandag = new(2026, 2, 9);
     private static readonly DateOnly Dinsdag = new(2026, 2, 10);
+    private static readonly DateOnly Woensdag = new(2026, 2, 11);
     private static readonly DateOnly Vrijdag = new(2026, 2, 13);
     private static readonly DateOnly VolgendeDinsdag = new(2026, 2, 17);
 
@@ -42,5 +43,32 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
         Assert.Equal([(VolgendeDinsdag, AfwezigheidSoort.Ziekte)], (await _afwezighedenB.VanJaarAsync(2026)).Select(a => (a.Datum, a.Soort)));
         Assert.Equal([new AfwezigheidTotaal(AfwezigheidSoort.Ziekte, 1m)], await _afwezighedenB.TotalenAsync(2026));
         Assert.Equal([new AfwezigheidTotaal(AfwezigheidSoort.Verlof, 5m)], await _afwezighedenA.TotalenAsync(2026));
+    }
+
+    [Fact]
+    public async Task Verlof_van_A_blokkeert_het_verlof_van_B_op_dezelfde_dagen_niet()
+    {
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Maandag, Vrijdag)));
+
+        await GeslaagdAsync(_afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));
+        await GeslaagdAsync(_afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Ziekte, Woensdag, Vrijdag)));
+
+        Assert.Equal(
+            [AfwezigheidSoort.Verlof, AfwezigheidSoort.Ziekte, AfwezigheidSoort.Ziekte, AfwezigheidSoort.Ziekte],
+            (await _afwezighedenB.VanJaarAsync(2026)).Select(a => a.Soort));
+        Assert.Equal(5, (await _afwezighedenA.VanJaarAsync(2026)).Count);
+    }
+
+    [Fact]
+    public async Task B_kan_zijn_afwezigheid_verplaatsen_naar_een_dag_waarop_A_afwezig_is()
+    {
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));
+        await GeslaagdAsync(_afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Maandag)));
+        var vanB = Assert.Single(await _afwezighedenB.VanJaarAsync(2026)).Id;
+
+        var resultaat = await _afwezighedenB.AanpassenAsync(vanB, new AfwezigheidAanpassing(AfwezigheidSoort.Verlof, Dinsdag, AfwezigheidDeel.HeleDag));
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        Assert.Equal(Dinsdag, Assert.Single(await _afwezighedenB.VanJaarAsync(2026)).Datum);
     }
 }

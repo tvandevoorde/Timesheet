@@ -15,7 +15,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213194247_KlantUniekPerGebruiker";
+    public override string LastMigrationId => "20261213195155_AfwezigheidUniekPerGebruiker";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -49,11 +49,9 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
-                b.HasIndex("GebruikerId");
-
                 b.HasIndex("KlantId");
 
-                b.HasIndex("Datum", "Deel")
+                b.HasIndex("GebruikerId", "Datum", "Deel")
                     .IsUnique();
 
                 b.ToTable("Afwezigheden");

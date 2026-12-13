@@ -156,15 +156,16 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     }
 
     /// <summary>
-    /// Dagen die al bezet zijn (plan.md §5.2): een afwezigheid die botst met <paramref name="deel"/>, of registraties die er
+    /// Dagen die al bezet zijn voor de huidige gebruiker (plan.md §5.2): een afwezigheid die botst met <paramref name="deel"/>, of registraties die er
     /// met de nieuwe afwezigheid (samen met een afwezigheid in de andere daghelft) niet meer zouden mogen volgens §5.1.
     /// Alles of niets: één bezette dag weigert de hele invoer.
     /// </summary>
-    private static async Task<List<string>> ConflictenAsync(
+    private async Task<List<string>> ConflictenAsync(
         TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, AfwezigheidDeel deel, int? behalveId)
     {
         var fouten = new List<string>();
-        var bestaande = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId);
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        var bestaande = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId, gebruikerId);
         var botsend = bestaande
             .Select(a => (Datum: a.Key, Afwezigheden: a.Value.Where(b => AfwezigheidRegels.Botsen(deel, b.Deel)).ToList()))
             .Where(a => a.Afwezigheden.Count > 0)

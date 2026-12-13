@@ -31,13 +31,14 @@ internal static class DagInhoud
     }
 
     /// <summary>
-    /// Per dag de afwezigheden (hele dag, of voormiddag vóór namiddag), eventueel zonder de afwezigheid met id <paramref name="behalveId"/>.
+    /// Per dag de afwezigheden (hele dag, of voormiddag vóór namiddag), eventueel zonder de afwezigheid met id <paramref name="behalveId"/>;
+    /// met <paramref name="gebruikerId"/> enkel de afwezigheden van die gebruiker.
     /// </summary>
     public static async Task<Dictionary<DateOnly, List<DagAfwezigheid>>> AfwezighedenAsync(
-        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int? behalveId = null)
+        TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int? behalveId = null, int? gebruikerId = null)
     {
         var afwezigheden = await db.Afwezigheden
-            .Where(a => dagen.Contains(a.Datum) && a.Id != behalveId)
+            .Where(a => dagen.Contains(a.Datum) && a.Id != behalveId && (gebruikerId == null || a.GebruikerId == gebruikerId))
             .Select(a => new { a.Datum, a.Soort, a.Deel })
             .ToListAsync();
         return afwezigheden

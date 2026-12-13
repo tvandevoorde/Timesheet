@@ -71,8 +71,8 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             afwezigheid.Property(a => a.Deel).HasConversion<string>().HasMaxLength(20);
             afwezigheid.HasOne(a => a.Klant).WithMany().HasForeignKey(a => a.KlantId)
                 .OnDelete(DeleteBehavior.Restrict);
-            // Vangnet voor "per dag één hele dag, per daghelft één afwezigheid"; de dienst valideert de rest.
-            afwezigheid.HasIndex(a => new { a.Datum, a.Deel }).IsUnique();
+            // Vangnet voor "per gebruiker per dag één hele dag, per daghelft één afwezigheid"; de dienst valideert de rest.
+            afwezigheid.HasIndex(a => new { a.GebruikerId, a.Datum, a.Deel }).IsUnique();
             afwezigheid.HasOne<Gebruiker>().WithMany().HasForeignKey(a => a.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
