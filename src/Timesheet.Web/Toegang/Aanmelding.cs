@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Timesheet.Core.Data;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Toegang;
 
 namespace Timesheet.Web.Toegang;
@@ -69,15 +70,17 @@ public static class Aanmelding
                 o.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                 o.ClaimActions.MapJsonKey("email_verified", "email_verified");
                 o.ClaimActions.MapJsonKey("email_verified", "verified_email");
-                o.Events.OnTicketReceived = context =>
+                o.Events.OnTicketReceived = async context =>
                 {
                     var geverifieerd = !string.Equals(context.Principal?.FindFirstValue("email_verified"), "false", StringComparison.OrdinalIgnoreCase);
                     var email = context.Principal?.FindFirstValue(ClaimTypes.Email);
                     if (geverifieerd && ToegangsRegels.IsToegelaten(email, toegang.ToegelatenEmails))
-                        return Task.CompletedTask;
+                    {
+                        await context.HttpContext.RequestServices.GetRequiredService<GebruikerDienst>().OpzoekenOfAanmakenAsync(email);
+                        return;
+                    }
                     context.Response.Redirect(GeenToegangPad);
                     context.HandleResponse(); // geen cookie: niet aangemeld
-                    return Task.CompletedTask;
                 };
             });
         }
@@ -85,6 +88,7 @@ public static class Aanmelding
         builder.Services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         builder.Services.AddCascadingAuthenticationState();
+        builder.Services.AddScoped<IHuidigeGebruiker, AangemeldeGebruiker>();
 
         builder.Services.AddHealthChecks().AddCheck<DatabankGezondheid>("databank");
         return builder;
@@ -105,10 +109,11 @@ public static class Aanmelding
 
         if (toegang.TestLogin) // LeesConfiguratie + Valideer garanderen: alleen in Development
         {
-            app.MapGet("/aanmelden/test", async (HttpContext context, string email, string? returnUrl) =>
+            app.MapGet("/aanmelden/test", async (HttpContext context, GebruikerDienst gebruikers, string email, string? returnUrl) =>
                 {
                     if (!ToegangsRegels.IsToegelaten(email, toegang.ToegelatenEmails))
                         return Results.Redirect(GeenToegangPad);
+                    await gebruikers.OpzoekenOfAanmakenAsync(email);
                     var identiteit = new ClaimsIdentity(
                         [new Claim(ClaimTypes.Email, email), new Claim(ClaimTypes.Name, email)], "Test");
                     await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identiteit));

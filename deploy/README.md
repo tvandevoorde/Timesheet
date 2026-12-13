@@ -8,7 +8,7 @@ De app draait self-contained (`linux-x64`, zonder .NET op de server) als systemd
 | Releases (laatste 5) | `/opt/timesheet/releases/<jjjjmmdduummss-commit>` |
 | Live release | `/opt/timesheet/current` (symlink) |
 | Databank en login-sleutels | `/var/lib/timesheet` (alleen voor de service) |
-| Google-gegevens, toegelaten e-mailadressen | `/etc/timesheet/timesheet.env` (alleen root) |
+| Google-gegevens, toegelaten e-mailadressen, eigenaar bestaande gegevens | `/etc/timesheet/timesheet.env` (alleen root) |
 | Back-ups (dagelijks, 14 dagen) | `/var/backups/timesheet` |
 | Logs | `journalctl -u timesheet -f` en `journalctl -u caddy -f` |
 
@@ -81,6 +81,22 @@ ssh root@<server-ip>
 nano /etc/timesheet/timesheet.env
 ```
 
+### Bestaande gegevens bij de overgang naar meerdere gebruikers
+
+Elke **Gebruiker** heeft eigen gegevens. Gegevens van vóór er gebruikers waren (v1) hebben nog geen eigenaar; bij de
+opstart gaan ze in één keer naar de gebruiker met het adres uit `Timesheet__EigenaarBestaandeGegevens` in
+`/etc/timesheet/timesheet.env`, bv.:
+
+```bash
+Timesheet__EigenaarBestaandeGegevens=eigenaar@voorbeeld.be
+```
+
+- Zet dit **vóór** de eerste publicatie met gebruikers. Staan er gegevens zonder eigenaar en ontbreekt de instelling,
+  dan start de app niet (zie `journalctl -u timesheet`) en gaat de vorige release terug live.
+- De gebruiker wordt aangemaakt als hij nog niet bestaat; het adres hoeft daarvoor niet in de toegelaten
+  e-mailadressen te staan (om aan te melden natuurlijk wel). Hoofdletters en spaties maken geen verschil.
+- Daarna doet de stap niets meer: de instelling mag blijven staan of weg. Een nieuwe, lege databank heeft ze niet nodig.
+
 ### 5. GitHub
 
 In de repo: **Settings → Environments → New environment** `productie`.
@@ -122,6 +138,8 @@ timesheet-activeer <release>
 dotnet user-secrets set "Authenticatie:Google:ClientId" "<client id>" --project src/Timesheet.Web
 dotnet user-secrets set "Authenticatie:Google:ClientSecret" "<client secret>" --project src/Timesheet.Web
 dotnet user-secrets set "Authenticatie:ToegelatenEmails:0" "<jouw e-mailadres>" --project src/Timesheet.Web
+# Alleen nodig als je lokale databank nog gegevens van vóór de gebruikers bevat:
+dotnet user-secrets set "Timesheet:EigenaarBestaandeGegevens" "<jouw e-mailadres>" --project src/Timesheet.Web
 dotnet run --project src/Timesheet.Web --launch-profile https
 ```
 

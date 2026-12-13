@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core;
 using Timesheet.Core.Data;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Web.Components;
 using Timesheet.Web.Toegang;
 
@@ -26,8 +27,11 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<TimesheetDbContext>>();
-    using var db = factory.CreateDbContext();
-    db.Database.Migrate();
+    using (var db = factory.CreateDbContext())
+        db.Database.Migrate();
+    // Gegevens zonder eigenaar (uit v1) gaan naar de ingestelde gebruiker; ontbreekt die instelling, dan start de app niet.
+    await scope.ServiceProvider.GetRequiredService<BestaandeGegevensToewijzing>()
+        .ToewijzenAsync(builder.Configuration[BestaandeGegevensToewijzing.Instelling]);
 }
 
 // Achter Caddy: het echte schema (https) en IP-adres komen uit de X-Forwarded-headers.
