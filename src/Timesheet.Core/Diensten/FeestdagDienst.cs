@@ -28,7 +28,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
         await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum.Year);
         await using var db = await contextFactory.CreateDbContextAsync();
 
-        (naam, var fouten) = await ValideerAsync(db, datum, naam, bestaandeId: null);
+        (naam, var fouten) = await ValideerAsync(db, await huidigeGebruiker.IdAsync(), datum, naam, bestaandeId: null);
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
@@ -61,11 +61,11 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     {
         await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum.Year);
         await using var db = await contextFactory.CreateDbContextAsync();
-        var feestdag = await db.Feestdagen.FindAsync(id);
+        var feestdag = await VanHuidigeGebruikerAsync(db, id);
         if (feestdag is null)
             return Resultaat.Mislukt([FeestdagBestaatNiet]);
 
-        (naam, var fouten) = await ValideerAsync(db, datum, naam, bestaandeId: id);
+        (naam, var fouten) = await ValideerAsync(db, await huidigeGebruiker.IdAsync(), datum, naam, bestaandeId: id);
         if (fouten.Count > 0)
             return Resultaat.Mislukt(fouten);
 
@@ -80,13 +80,21 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     public async Task<Resultaat> VerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var feestdag = await db.Feestdagen.FindAsync(id);
+        var feestdag = await VanHuidigeGebruikerAsync(db, id);
         if (feestdag is null)
             return Resultaat.Mislukt([FeestdagBestaatNiet]);
 
         db.Feestdagen.Remove(feestdag);
         await db.SaveChangesAsync();
         return Resultaat.Ok();
+    }
+
+
+    /// <summary>De feestdag met dit id, alleen als ze van de huidige gebruiker is: die van een andere gebruiker "bestaat niet".</summary>
+    private async Task<Feestdag?> VanHuidigeGebruikerAsync(TimesheetDbContext db, int id)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return await db.Feestdagen.SingleOrDefaultAsync(f => f.Id == id && f.GebruikerId == gebruikerId);
     }
 
     /// <summary>Zet de wettelijke Belgische feestdagen van het jaar terug die ontbreken; geeft het aantal toegevoegde terug.</summary>
@@ -104,7 +112,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     }
 
     /// <summary>Kuist de naam op en valideert; geeft de opgekuiste naam terug met de fouten (leeg als alles klopt).</summary>
-    private static async Task<(string Naam, List<string> Fouten)> ValideerAsync(TimesheetDbContext db, DateOnly datum, string? naam, int? bestaandeId)
+    private static async Task<(string Naam, List<string> Fouten)> ValideerAsync(TimesheetDbContext db, int gebruikerId, DateOnly datum, string? naam, int? bestaandeId)
     {
         naam = (naam ?? "").Trim();
         var fouten = new List<string>();
@@ -114,7 +122,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
             fouten.Add($"De naam van de feestdag mag maximaal {FeestdagRegels.MaxNaamLengte} tekens lang zijn.");
 
         var andere = await db.Feestdagen
-            .Where(f => f.Datum == datum && f.Id != bestaandeId)
+            .Where(f => f.GebruikerId == gebruikerId && f.Datum == datum && f.Id != bestaandeId)
             .Select(f => f.Naam)
             .FirstOrDefaultAsync();
         if (andere is not null)
