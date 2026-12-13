@@ -24,8 +24,9 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             klant.Property(k => k.Naam).HasMaxLength(KlantRegels.MaxNaamLengte).UseCollation("NOCASE");
             klant.Property(k => k.Code).HasMaxLength(KlantRegels.MaxCodeLengte).UseCollation("NOCASE");
             klant.Property(k => k.Kleur).HasMaxLength(KlantRegels.KleurLengte);
-            klant.HasIndex(k => k.Naam).IsUnique();
-            klant.HasIndex(k => k.Code).IsUnique();
+            // Uniek per gebruiker: een collega mag dezelfde naam en klantcode kiezen.
+            klant.HasIndex(k => new { k.GebruikerId, k.Naam }).IsUnique();
+            klant.HasIndex(k => new { k.GebruikerId, k.Code }).IsUnique();
             klant.HasOne<Gebruiker>().WithMany().HasForeignKey(k => k.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 

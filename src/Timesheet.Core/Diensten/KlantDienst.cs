@@ -29,7 +29,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<IReadOnlyList<KlantItem>> LijstAsync(bool inclusiefGearchiveerd = false)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await NaarItemsAsync(db.Klanten
+        return await NaarItemsAsync((await EigenKlantenAsync(db))
             .Where(k => inclusiefGearchiveerd || !k.Gearchiveerd)
             .OrderBy(k => k.Naam));
     }
@@ -66,7 +66,14 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<KlantItem?> OphalenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return (await NaarItemsAsync(db.Klanten.Where(k => k.Id == id))).SingleOrDefault();
+        return (await NaarItemsAsync((await EigenKlantenAsync(db)).Where(k => k.Id == id))).SingleOrDefault();
+    }
+
+    /// <summary>De klanten van de huidige gebruiker; een klant van iemand anders bestaat voor deze dienst niet.</summary>
+    private async Task<IQueryable<Klant>> EigenKlantenAsync(TimesheetDbContext db)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return db.Klanten.Where(k => k.GebruikerId == gebruikerId);
     }
 
     public async Task<Resultaat<int>> AanmakenAsync(KlantInvoer invoer)
@@ -322,7 +329,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         (invoer.Code ?? "").Trim().ToUpperInvariant(),
         (invoer.Kleur ?? "").Trim());
 
-    private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, KlantInvoer invoer, int? bestaandeId)
+    private async Task<List<string>> ValideerAsync(TimesheetDbContext db, KlantInvoer invoer, int? bestaandeId)
     {
         var fouten = new List<string>();
 
@@ -342,9 +349,10 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         if (fouten.Count > 0)
             return fouten;
 
-        if (await db.Klanten.AnyAsync(k => k.Naam == invoer.Naam && k.Id != bestaandeId))
+        var eigenKlanten = await EigenKlantenAsync(db);
+        if (await eigenKlanten.AnyAsync(k => k.Naam == invoer.Naam && k.Id != bestaandeId))
             fouten.Add($"Er bestaat al een klant met naam '{invoer.Naam}'.");
-        if (await db.Klanten.AnyAsync(k => k.Code == invoer.Code && k.Id != bestaandeId))
+        if (await eigenKlanten.AnyAsync(k => k.Code == invoer.Code && k.Id != bestaandeId))
             fouten.Add($"Er bestaat al een klant met klantcode '{invoer.Code}'.");
 
         return fouten;
