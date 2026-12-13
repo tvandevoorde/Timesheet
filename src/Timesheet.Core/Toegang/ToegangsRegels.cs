@@ -8,7 +8,7 @@ public record ToegangsConfiguratie(
     public bool HeeftGoogle => !string.IsNullOrWhiteSpace(GoogleClientId) && !string.IsNullOrWhiteSpace(GoogleClientSecret);
 }
 
-/// <summary>Wie binnen mag: alleen de toegelaten e-mailadressen; de app is voor één eigenaar.</summary>
+/// <summary>Wie binnen mag: alleen de toegelaten e-mailadressen; elk adres is een eigen <b>Gebruiker</b> met eigen gegevens.</summary>
 public static class ToegangsRegels
 {
     public static bool IsToegelaten(string? email, IEnumerable<string> toegelaten)

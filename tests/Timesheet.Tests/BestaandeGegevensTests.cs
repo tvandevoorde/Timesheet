@@ -54,8 +54,8 @@ public sealed class BestaandeGegevensTests : IDisposable
         Assert.Contains(await new FeestdagDienst(_db, eigenaar).VanJaarAsync(2026), f => f.Naam == "Brugdag");
         Assert.DoesNotContain(await new FeestdagDienst(_db, eigenaar).VanJaarAsync(2026), f => f.Naam == "Paasmaandag");
         Assert.Equal(new TimeOnly(13, 0), await new InstellingenDienst(_db, eigenaar).DaghelftGrensAsync());
-        Assert.Equal(0, await _db.ZonderEigenaarAsync());
-        Assert.Equal(await _db.AantalRijenVanAsync(eigenaar.Id), await _db.AantalEigenaarRijenAsync());
+        Assert.Equal(0, await _db.AantalRijenZonderGebruikerAsync());
+        Assert.Equal(await _db.AantalRijenVanAsync(eigenaar.Id), await _db.AantalRijenAsync());
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class BestaandeGegevensTests : IDisposable
         var tweede = await Toewijzing.ToewijzenAsync("iemand@voorbeeld.be");
 
         Assert.Equal(0, tweede);
-        Assert.Equal(await _db.AantalEigenaarRijenAsync(), await _db.AantalRijenVanAsync(VasteGebruiker.Bestaand(_db, Eigenaar).Id));
+        Assert.Equal(await _db.AantalRijenAsync(), await _db.AantalRijenVanAsync(VasteGebruiker.Bestaand(_db, Eigenaar).Id));
         await using var context = _db.CreateDbContext();
         Assert.False(await context.Gebruikers.AnyAsync(g => g.Email == "iemand@voorbeeld.be"));
     }
@@ -82,7 +82,7 @@ public sealed class BestaandeGegevensTests : IDisposable
 
         await using var context = _db.CreateDbContext();
         Assert.Equal(1, await context.Gebruikers.CountAsync());
-        Assert.Equal(await _db.AantalEigenaarRijenAsync(), await _db.AantalRijenVanAsync(bestaand.Id));
+        Assert.Equal(await _db.AantalRijenAsync(), await _db.AantalRijenVanAsync(bestaand.Id));
     }
 
     [Theory]

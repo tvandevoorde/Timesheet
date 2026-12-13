@@ -56,21 +56,21 @@ public sealed class TestDatabank : IDbContextFactory<TimesheetDbContext>, IDispo
         commando.ExecuteNonQuery();
     }
 
-    private static readonly string[] TabellenMetEigenaar = ["Klanten", "Afwezigheden", "Feestdagen", "FeestdagJaren", "Instellingen"];
+    private static readonly string[] TabellenMetGebruiker = ["Klanten", "Afwezigheden", "Feestdagen", "FeestdagJaren", "Instellingen"];
 
-    /// <summary>Het aantal rijen in alle tabellen die een eigenaar hebben.</summary>
-    public Task<long> AantalEigenaarRijenAsync() => TelAsync("1 = 1");
+    /// <summary>Het aantal rijen in alle tabellen met een <b>Gebruiker</b> per rij, met of zonder ingevulde gebruiker.</summary>
+    public Task<long> AantalRijenAsync() => TelAsync("1 = 1");
 
-    /// <summary>Het aantal rijen zonder eigenaar, over alle tabellen die een eigenaar hebben.</summary>
-    public Task<long> ZonderEigenaarAsync() => TelAsync("GebruikerId IS NULL");
+    /// <summary>Het aantal rijen zonder gebruiker (gegevens uit v1), over alle tabellen met een gebruiker per rij.</summary>
+    public Task<long> AantalRijenZonderGebruikerAsync() => TelAsync("GebruikerId IS NULL");
 
-    /// <summary>Het aantal rijen van één gebruiker, over alle tabellen die een eigenaar hebben.</summary>
+    /// <summary>Het aantal rijen van één gebruiker, over alle tabellen met een gebruiker per rij.</summary>
     public Task<long> AantalRijenVanAsync(int gebruikerId) => TelAsync($"GebruikerId = {gebruikerId}");
 
     private async Task<long> TelAsync(string voorwaarde)
     {
         await using var commando = _verbinding.CreateCommand();
-        commando.CommandText = "SELECT " + string.Join(" + ", TabellenMetEigenaar.Select(t => $"(SELECT COUNT(*) FROM {t} WHERE {voorwaarde})"));
+        commando.CommandText = "SELECT " + string.Join(" + ", TabellenMetGebruiker.Select(t => $"(SELECT COUNT(*) FROM {t} WHERE {voorwaarde})"));
         return (long)(await commando.ExecuteScalarAsync())!;
     }
 
