@@ -178,7 +178,8 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var grens = await InstellingenDienst.DaghelftGrensAsync(db);
         var registraties = await DagInhoud.RegistratiesAsync(db, dagen, registratieFilter: (datum, start, stop) =>
             !AfwezigheidRegels.RegistratieToegestaan(
-                AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens));
+                AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens),
+            gebruikerId: gebruikerId);
         if (registraties.Count > 0)
             fouten.Add("Op deze dag(en) staan registraties die dan niet meer mogen; verwijder of verplaats die eerst: " + string.Join("; ",
                 registraties.OrderBy(r => r.Key).Select(r => $"{Tijdsweergave.DagEnDatum(r.Key)}: {string.Join(", ", r.Value)}")) + ".");

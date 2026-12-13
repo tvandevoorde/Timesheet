@@ -13,15 +13,18 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
     private static readonly DateOnly VolgendeDinsdag = new(2026, 2, 17);
 
     private readonly TestDatabank _db = new();
+    private readonly VasteKlok _klok = VasteKlok.Op(2026, 2, 10);
+    private readonly VasteGebruiker _a;
+    private readonly VasteGebruiker _b;
     private readonly AfwezigheidDienst _afwezighedenA;
     private readonly AfwezigheidDienst _afwezighedenB;
 
     public AfwezighedenPerGebruikerTests()
     {
-        var a = VasteGebruiker.In(_db, "a@voorbeeld.be");
-        var b = VasteGebruiker.In(_db, "b@voorbeeld.be");
-        _afwezighedenA = new AfwezigheidDienst(_db, a);
-        _afwezighedenB = new AfwezigheidDienst(_db, b);
+        _a = VasteGebruiker.In(_db, "a@voorbeeld.be");
+        _b = VasteGebruiker.In(_db, "b@voorbeeld.be");
+        _afwezighedenA = new AfwezigheidDienst(_db, _a);
+        _afwezighedenB = new AfwezigheidDienst(_db, _b);
     }
 
     public void Dispose() => _db.Dispose();
@@ -57,6 +60,27 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
             [AfwezigheidSoort.Verlof, AfwezigheidSoort.Ziekte, AfwezigheidSoort.Ziekte, AfwezigheidSoort.Ziekte],
             (await _afwezighedenB.VanJaarAsync(2026)).Select(a => a.Soort));
         Assert.Equal(5, (await _afwezighedenA.VanJaarAsync(2026)).Count);
+    }
+
+    private static async Task<RegistratieInvoer> RegistratieAsync(KlantDienst klanten, DateOnly datum)
+    {
+        var klant = (await klanten.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        var project = (await klanten.ProjectToevoegenAsync(klant, "Website")).Waarde;
+        return new RegistratieInvoer(klant, project, datum, new TimeOnly(9, 0), new TimeOnly(12, 0), "Overleg");
+    }
+
+    [Fact]
+    public async Task Registraties_van_A_blokkeren_de_afwezigheid_van_B_niet()
+    {
+        var registratieA = await RegistratieAsync(new KlantDienst(_db, _klok, _a), Dinsdag);
+        var toevoeging = await new RegistratieDienst(_db, _a).ToevoegenAsync(registratieA);
+        Assert.True(toevoeging.Geslaagd, string.Join("; ", toevoeging.Fouten));
+
+        await GeslaagdAsync(_afwezighedenB.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Maandag, Vrijdag)));
+
+        var vanA = await _afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag));
+        Assert.False(vanA.Geslaagd);
+        Assert.Contains(vanA.Fouten, f => f.StartsWith("Op deze dag(en) staan registraties", StringComparison.Ordinal));
     }
 
     [Fact]
