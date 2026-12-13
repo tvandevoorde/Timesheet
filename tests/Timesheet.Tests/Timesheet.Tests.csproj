@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Timesheet.Core\Timesheet.Core.csproj" />
+    <!-- Voor de weinige web-klassen met eigen logica, zoals Toegang/AangemeldeGebruiker. -->
+    <ProjectReference Include="..\..\src\Timesheet.Web\Timesheet.Web.csproj" />
   </ItemGroup>
 
 </Project>
