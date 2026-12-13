@@ -20,8 +20,11 @@ public class AppFixture : IAsyncLifetime
     private IPlaywright? _playwright;
     private readonly string _werkmap = Path.Combine(Path.GetTempPath(), "timesheet-e2e-" + Guid.NewGuid().ToString("N"));
 
-    /// <summary>Het e-mailadres waarmee de tests aanmelden; het enige dat toegelaten is.</summary>
+    /// <summary>Het e-mailadres waarmee de tests standaard aanmelden.</summary>
     public const string ToegelatenEmail = "e2e@timesheet.test";
+
+    /// <summary>Een tweede toegelaten adres: een andere <b>Gebruiker</b>, met een eigen, afgescheiden timesheet.</summary>
+    public const string TweedeToegelatenEmail = "e2e-b@timesheet.test";
 
     public string BasisUrl { get; private set; } = "";
     public IBrowser Browser { get; private set; } = null!;
@@ -47,6 +50,7 @@ public class AppFixture : IAsyncLifetime
         // Aanmelden zonder Google: alleen in Development en alleen met deze expliciete instelling.
         start.Environment["Authenticatie__TestLogin"] = "true";
         start.Environment["Authenticatie__ToegelatenEmails__0"] = ToegelatenEmail;
+        start.Environment["Authenticatie__ToegelatenEmails__1"] = TweedeToegelatenEmail;
         if (Versie is not null)
             start.Environment["Timesheet__Versie"] = Versie;
 
@@ -60,12 +64,15 @@ public class AppFixture : IAsyncLifetime
     }
 
     /// <summary>Een nieuwe browsersessie, standaard al aangemeld met het toegelaten e-mailadres.</summary>
-    public async Task<IPage> NieuwePaginaAsync(bool aangemeld = true)
+    public Task<IPage> NieuwePaginaAsync(bool aangemeld = true) => NieuwePaginaAsync(aangemeld ? ToegelatenEmail : null);
+
+    /// <summary>Een nieuwe browsersessie (eigen cookies), aangemeld met dit e-mailadres, of niet aangemeld bij null.</summary>
+    public async Task<IPage> NieuwePaginaAsync(string? email)
     {
         var context = await Browser.NewContextAsync(new() { BaseURL = BasisUrl, Locale = "nl-BE" });
         var pagina = await context.NewPageAsync();
-        if (aangemeld)
-            await TestAanmeldenAsync(pagina, ToegelatenEmail);
+        if (email is not null)
+            await TestAanmeldenAsync(pagina, email);
         return pagina;
     }
 
