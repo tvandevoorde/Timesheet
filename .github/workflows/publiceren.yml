@@ -38,6 +38,9 @@ jobs:
       - name: Unit tests
         run: dotnet test tests/Timesheet.Tests --no-build
 
+      - name: Scripts van de publicatie testen
+        run: bash tests/publiceren/controleer.sh
+
       - name: Chromium voor de E2E-tests
         run: pwsh tests/Timesheet.E2E/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium
 
@@ -58,6 +61,9 @@ jobs:
     needs: testen
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Alleen deze job mag schrijven: de tag v<run-nummer> pushen. Gitleaks en testen blijven op read.
+    permissions:
+      contents: write
     environment:
       name: productie
       url: https://${{ vars.DEPLOY_DOMAIN }}
@@ -77,7 +83,10 @@ jobs:
           done
           exit "$ontbreekt"
 
+      # Geen token in .git/config: de build hoeft niet te kunnen pushen; alleen de stap Tag zetten krijgt het.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -88,6 +97,7 @@ jobs:
         run: |
           versie="v${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})"
           echo "Versie: $versie"
+          echo "VERSIE=$versie" >> "$GITHUB_ENV"
           dotnet publish src/Timesheet.Web \
             --configuration Release \
             --runtime linux-x64 \
@@ -110,17 +120,32 @@ jobs:
         env:
           DOEL: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
-          release="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::12}"
+          release="$(bash .github/scripts/releasenaam.sh)"
           echo "Release: $release"
           tar -czf - -C publish . \
             | ssh -o StrictHostKeyChecking=yes "$DOEL" \
                 "mkdir /opt/timesheet/releases/$release && tar -xzf - -C /opt/timesheet/releases/$release"
           ssh -o StrictHostKeyChecking=yes "$DOEL" "sudo /usr/local/bin/timesheet-activeer $release"
 
+      # Geslaagd pas als de site via HTTPS de nieuwe versie meldt (6 pogingen, 3 s ertussen).
       - name: Controle via HTTPS
         env:
           DOMEIN: ${{ vars.DEPLOY_DOMAIN }}
-        run: curl -fsS --retry 5 --retry-delay 3 "https://$DOMEIN/health"
+        run: bash .github/scripts/wacht-op-versie.sh "https://$DOMEIN/health" "$VERSIE"
+
+      # Alleen na een geslaagde controle. Elke run heeft een eigen nummer, dus een nieuwe
+      # publicatie van dezelfde commit krijgt een extra tag. Een herhaalde poging van
+      # dezelfde run pusht dezelfde tag op dezelfde commit: dat is geen fout.
+      - name: Tag zetten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v${GITHUB_RUN_NUMBER}"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push origin "${GITHUB_SHA}:refs/tags/$tag"
+          echo "Tag $tag staat op $GITHUB_SHA."
 
       - name: SSH-sleutel wissen
         if: always()
