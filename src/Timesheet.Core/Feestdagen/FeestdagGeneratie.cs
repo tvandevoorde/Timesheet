@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 
 namespace Timesheet.Core.Feestdagen;
 
@@ -19,9 +20,9 @@ internal static class FeestdagGeneratie
             await ZorgVoorJaarAsync(contextFactory, gebruikerId, jaar);
 
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Feestdagen
+        return await db.Feestdagen.VanGebruiker(gebruikerId)
             .AsNoTracking()
-            .Where(f => f.GebruikerId == gebruikerId && f.Datum >= van && f.Datum <= tot)
+            .Where(f => f.Datum >= van && f.Datum <= tot)
             .OrderBy(f => f.Datum)
             .ToListAsync();
     }
@@ -33,7 +34,7 @@ internal static class FeestdagGeneratie
     public static async Task ZorgVoorJaarAsync(IDbContextFactory<TimesheetDbContext> contextFactory, int gebruikerId, int jaar)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        if (await db.FeestdagJaren.AnyAsync(j => j.GebruikerId == gebruikerId && j.Jaar == jaar))
+        if (await db.FeestdagJaren.VanGebruiker(gebruikerId).AnyAsync(j => j.Jaar == jaar))
             return;
 
         db.FeestdagJaren.Add(new FeestdagJaar { Jaar = jaar, GebruikerId = gebruikerId });
@@ -53,8 +54,8 @@ internal static class FeestdagGeneratie
     {
         var van = Kalenderjaar.EersteDag(jaar);
         var tot = Kalenderjaar.LaatsteDag(jaar);
-        var bestaand = (await db.Feestdagen
-                .Where(f => f.GebruikerId == gebruikerId && f.Datum >= van && f.Datum <= tot)
+        var bestaand = (await db.Feestdagen.VanGebruiker(gebruikerId)
+                .Where(f => f.Datum >= van && f.Datum <= tot)
                 .Select(f => f.Datum)
                 .ToListAsync())
             .ToHashSet();

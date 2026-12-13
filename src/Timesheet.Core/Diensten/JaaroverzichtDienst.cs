@@ -57,27 +57,26 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
 
         await using var db = await contextFactory.CreateDbContextAsync();
 
-        var klanten = await db.Klanten
-            .Where(k => k.GebruikerId == gebruikerId)
+        var klanten = await db.Klanten.VanGebruiker(gebruikerId)
             .OrderBy(k => k.Code)
             .Select(k => new OverzichtKlant(k.Id, k.Code, k.Kleur))
             .ToListAsync();
 
-        var regelingen = (await db.Weekregelingen
-                .Where(w => w.Klant.GebruikerId == gebruikerId && w.GeldigVanaf <= tot)
+        var regelingen = (await db.Weekregelingen.VanGebruiker(gebruikerId)
+                .Where(w => w.GeldigVanaf <= tot)
                 .Select(w => new { w.KlantId, w.GeldigVanaf, w.WeekMinuten, w.Werkdagen })
                 .ToListAsync())
             .ToLookup(w => w.KlantId, w => new WeekregelingPeriode(w.GeldigVanaf, w.WeekMinuten, w.Werkdagen));
 
-        var gepresteerdeMinuten = (await db.Registraties
-                .Where(r => r.Project.Klant.GebruikerId == gebruikerId && r.Datum >= van && r.Datum <= tot)
+        var gepresteerdeMinuten = (await db.Registraties.VanGebruiker(gebruikerId)
+                .Where(r => r.Datum >= van && r.Datum <= tot)
                 .Select(r => new { r.Project.KlantId, r.Datum, r.Start, r.Stop })
                 .ToListAsync())
             .GroupBy(r => (r.KlantId, r.Datum))
             .ToDictionary(g => g.Key, g => TePresterenBerekening.GepresteerdeMinuten(g.Select(r => (r.Start, r.Stop))));
 
-        var afwezigheden = (await db.Afwezigheden
-                .Where(a => a.GebruikerId == gebruikerId && a.Datum >= van && a.Datum <= tot)
+        var afwezigheden = (await db.Afwezigheden.VanGebruiker(gebruikerId)
+                .Where(a => a.Datum >= van && a.Datum <= tot)
                 .Select(a => new { a.Datum, a.Soort, a.Deel, a.KlantId })
                 .ToListAsync())
             .ToLookup(a => a.Datum, a => new DagAfwezigheid(a.Soort, a.Deel, a.KlantId));

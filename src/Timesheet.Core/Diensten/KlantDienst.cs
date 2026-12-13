@@ -73,7 +73,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     private async Task<IQueryable<Klant>> EigenKlantenAsync(TimesheetDbContext db)
     {
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return db.Klanten.Where(k => k.GebruikerId == gebruikerId);
+        return db.Klanten.VanGebruiker(gebruikerId);
     }
 
     private async Task<Klant?> EigenKlantAsync(TimesheetDbContext db, int id) =>
@@ -83,7 +83,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     private async Task<IQueryable<Project>> EigenProjectenAsync(TimesheetDbContext db)
     {
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return db.Projecten.Where(p => p.Klant.GebruikerId == gebruikerId);
+        return db.Projecten.VanGebruiker(gebruikerId);
     }
 
     private async Task<Project?> EigenProjectAsync(TimesheetDbContext db, int projectId) =>
@@ -93,7 +93,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     private async Task<IQueryable<Weekregeling>> EigenWeekregelingenAsync(TimesheetDbContext db)
     {
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return db.Weekregelingen.Where(w => w.Klant.GebruikerId == gebruikerId);
+        return db.Weekregelingen.VanGebruiker(gebruikerId);
     }
 
     private async Task<Weekregeling?> EigenWeekregelingAsync(TimesheetDbContext db, int id) =>

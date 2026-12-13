@@ -25,18 +25,19 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
 
     public async Task<Resultaat<int>> ToevoegenAsync(DateOnly datum, string naam)
     {
-        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum.Year);
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, gebruikerId, datum.Year);
         await using var db = await contextFactory.CreateDbContextAsync();
 
-        (naam, var fouten) = await ValideerAsync(db, await huidigeGebruiker.IdAsync(), datum, naam, bestaandeId: null);
+        (naam, var fouten) = await ValideerAsync(db, gebruikerId, datum, naam, bestaandeId: null);
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
-        var feestdag = new Feestdag { Datum = datum, Naam = naam, GebruikerId = await huidigeGebruiker.IdAsync() };
+        var feestdag = new Feestdag { Datum = datum, Naam = naam, GebruikerId = gebruikerId };
         db.Feestdagen.Add(feestdag);
         if (!await OpslaanAsync(db))
             return Resultaat<int>.Mislukt([FeestdagNietOpgeslagen]);
-        return Resultaat<int>.Ok(feestdag.Id, await WaarschuwingenAsync(db, await huidigeGebruiker.IdAsync(), datum));
+        return Resultaat<int>.Ok(feestdag.Id, await WaarschuwingenAsync(db, gebruikerId, datum));
     }
 
     /// <summary>
@@ -94,7 +95,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     private async Task<Feestdag?> VanHuidigeGebruikerAsync(TimesheetDbContext db, int id)
     {
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return await db.Feestdagen.SingleOrDefaultAsync(f => f.Id == id && f.GebruikerId == gebruikerId);
+        return await db.Feestdagen.VanGebruiker(gebruikerId).SingleOrDefaultAsync(f => f.Id == id);
     }
 
     /// <summary>Zet de wettelijke Belgische feestdagen van het jaar terug die ontbreken; geeft het aantal toegevoegde terug.</summary>
@@ -121,8 +122,8 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
         else if (naam.Length > FeestdagRegels.MaxNaamLengte)
             fouten.Add($"De naam van de feestdag mag maximaal {FeestdagRegels.MaxNaamLengte} tekens lang zijn.");
 
-        var andere = await db.Feestdagen
-            .Where(f => f.GebruikerId == gebruikerId && f.Datum == datum && f.Id != bestaandeId)
+        var andere = await db.Feestdagen.VanGebruiker(gebruikerId)
+            .Where(f => f.Datum == datum && f.Id != bestaandeId)
             .Select(f => f.Naam)
             .FirstOrDefaultAsync();
         if (andere is not null)

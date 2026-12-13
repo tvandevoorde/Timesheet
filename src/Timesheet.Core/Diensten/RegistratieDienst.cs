@@ -53,8 +53,8 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         await using var db = await contextFactory.CreateDbContextAsync();
         var huidigeKlantId = await HuidigProjectVanAsync(db, registratieId) is { } project ? project.KlantId : (int?)null;
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return await db.Klanten
-            .Where(k => k.GebruikerId == gebruikerId && (!k.Gearchiveerd || k.Id == huidigeKlantId))
+        return await db.Klanten.VanGebruiker(gebruikerId)
+            .Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId)
             .OrderBy(k => k.Code)
             .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam, k.Gearchiveerd))
             .ToListAsync();
@@ -66,9 +66,8 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         await using var db = await contextFactory.CreateDbContextAsync();
         var huidigProjectId = (await HuidigProjectVanAsync(db, registratieId))?.ProjectId;
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return await db.Projecten
-            .Where(p => p.KlantId == klantId && p.Klant.GebruikerId == gebruikerId
-                && ((!p.Gearchiveerd && !p.Klant.Gearchiveerd) || p.Id == huidigProjectId))
+        return await db.Projecten.VanGebruiker(gebruikerId)
+            .Where(p => p.KlantId == klantId && ((!p.Gearchiveerd && !p.Klant.Gearchiveerd) || p.Id == huidigProjectId))
             .OrderBy(p => p.Naam)
             .Select(p => new ProjectKeuze(p.Id, p.Naam))
             .ToListAsync();
@@ -139,7 +138,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
 
     /// <summary>De registraties van de huidige gebruiker; een registratie hangt via de klant van haar project aan een gebruiker.</summary>
     private static IQueryable<Registratie> EigenRegistraties(TimesheetDbContext db, int gebruikerId) =>
-        db.Registraties.Where(r => r.Project.Klant.GebruikerId == gebruikerId);
+        db.Registraties.VanGebruiker(gebruikerId);
 
     /// <summary>Een eigen registratie, of null als ze niet bestaat of van een andere gebruiker is.</summary>
     private async Task<Registratie?> EigenRegistratieAsync(TimesheetDbContext db, int id) =>
@@ -176,8 +175,8 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
 
         if (invoer is { KlantId: { } klantId, ProjectId: { } projectId })
         {
-            var project = await db.Projecten
-                .Where(p => p.Id == projectId && p.Klant.GebruikerId == gebruikerId)
+            var project = await db.Projecten.VanGebruiker(gebruikerId)
+                .Where(p => p.Id == projectId)
                 .Select(p => new { p.KlantId, p.Gearchiveerd, KlantGearchiveerd = p.Klant.Gearchiveerd })
                 .SingleOrDefaultAsync();
             if (project is null)

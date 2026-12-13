@@ -21,8 +21,7 @@ public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFac
     /// Zonder rij (nog nooit gebruikt) geldt de standaardgrens, dezelfde waarde waarmee de rij aangemaakt wordt.
     /// </summary>
     internal static async Task<TimeOnly> DaghelftGrensAsync(TimesheetDbContext db, int gebruikerId) =>
-        await db.Instellingen
-            .Where(i => i.GebruikerId == gebruikerId)
+        await db.Instellingen.VanGebruiker(gebruikerId)
             .Select(i => (TimeOnly?)i.DaghelftGrens)
             .SingleOrDefaultAsync() ?? InstellingenRegels.StandaardDaghelftGrens;
 
@@ -40,7 +39,7 @@ public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFac
         var gebruikerId = await huidigeGebruiker.IdAsync();
         await ZorgVoorRijAsync(gebruikerId);
         await using var db = await contextFactory.CreateDbContextAsync();
-        var instellingen = await db.Instellingen.SingleAsync(i => i.GebruikerId == gebruikerId);
+        var instellingen = await db.Instellingen.VanGebruiker(gebruikerId).SingleAsync();
         instellingen.DaghelftGrens = grens.Value;
         await db.SaveChangesAsync();
         return Resultaat.Ok();
@@ -53,7 +52,7 @@ public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFac
     private async Task ZorgVoorRijAsync(int gebruikerId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        if (await db.Instellingen.AnyAsync(i => i.GebruikerId == gebruikerId))
+        if (await db.Instellingen.VanGebruiker(gebruikerId).AnyAsync())
             return;
 
         db.Instellingen.Add(new Instellingen { GebruikerId = gebruikerId, DaghelftGrens = InstellingenRegels.StandaardDaghelftGrens });

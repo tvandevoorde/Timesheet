@@ -139,7 +139,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     private async Task<Afwezigheid?> VanHuidigeGebruikerAsync(TimesheetDbContext db, int id)
     {
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        return await db.Afwezigheden.SingleOrDefaultAsync(a => a.Id == id && a.GebruikerId == gebruikerId);
+        return await db.Afwezigheden.VanGebruiker(gebruikerId).SingleOrDefaultAsync(a => a.Id == id);
     }
 
     /// <summary>
@@ -204,7 +204,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             return [$"Een klant kan alleen bij een opleiding aangeduid worden, niet bij {Afwezigheidsweergave.Naam(soort).ToLowerInvariant()}."];
 
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        var klant = await db.Klanten.SingleOrDefaultAsync(k => k.Id == id && k.GebruikerId == gebruikerId);
+        var klant = await db.Klanten.VanGebruiker(gebruikerId).SingleOrDefaultAsync(k => k.Id == id);
         if (klant is null)
             return ["Deze klant bestaat niet (meer)."];
         if (!await KiesbareKlanten(db, gebruikerId, bestaandeKlantId).AnyAsync(k => k.Id == id))
@@ -222,8 +222,8 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var gebruikerId = await huidigeGebruiker.IdAsync();
         var huidigeKlantId = afwezigheidId is null
             ? null
-            : await db.Afwezigheden
-                .Where(a => a.Id == afwezigheidId && a.GebruikerId == gebruikerId)
+            : await db.Afwezigheden.VanGebruiker(gebruikerId)
+                .Where(a => a.Id == afwezigheidId)
                 .Select(a => a.KlantId)
                 .SingleOrDefaultAsync();
         return await KiesbareKlanten(db, gebruikerId, huidigeKlantId)
@@ -234,7 +234,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
 
     /// <summary>Eén regel voor de keuzelijst en de validatie: een eigen klant, actief of de huidige klant van de afwezigheid.</summary>
     private static IQueryable<Klant> KiesbareKlanten(TimesheetDbContext db, int gebruikerId, int? huidigeKlantId) =>
-        db.Klanten.Where(k => k.GebruikerId == gebruikerId && (!k.Gearchiveerd || k.Id == huidigeKlantId));
+        db.Klanten.VanGebruiker(gebruikerId).Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId);
 
     /// <summary>Slaat op; een botsing op de unieke index (gelijktijdige wijziging) geeft false in plaats van een exception.</summary>
     private static async Task<bool> OpslaanAsync(TimesheetDbContext db)
@@ -286,8 +286,8 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         await FeestdagGeneratie.InPeriodeAsync(contextFactory, gebruikerId, van, tot);
 
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Afwezigheden
-            .Where(a => a.GebruikerId == gebruikerId && a.Datum >= van && a.Datum <= tot)
+        return await db.Afwezigheden.VanGebruiker(gebruikerId)
+            .Where(a => a.Datum >= van && a.Datum <= tot)
             .OrderBy(a => a.Datum).ThenBy(a => a.Deel)
             .Select(a => new AfwezigheidItem(a.Id, a.Datum, a.Soort, a.Deel, a.KlantId, a.Klant != null ? a.Klant.Code : null))
             .ToListAsync();

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Weergave;
 
 namespace Timesheet.Core.Diensten;
@@ -17,8 +18,8 @@ internal static class DagInhoud
         TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int gebruikerId,
         Func<DateOnly, TimeOnly, TimeOnly, bool>? registratieFilter = null)
     {
-        var registraties = await db.Registraties
-            .Where(r => dagen.Contains(r.Datum) && r.Project.Klant.GebruikerId == gebruikerId)
+        var registraties = await db.Registraties.VanGebruiker(gebruikerId)
+            .Where(r => dagen.Contains(r.Datum))
             .Select(r => new { r.Datum, r.Start, r.Stop, r.Omschrijving, KlantCode = r.Project.Klant.Code })
             .ToListAsync();
         return registraties
@@ -37,8 +38,8 @@ internal static class DagInhoud
     public static async Task<Dictionary<DateOnly, List<DagAfwezigheid>>> AfwezighedenAsync(
         TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, int gebruikerId, int? behalveId = null)
     {
-        var afwezigheden = await db.Afwezigheden
-            .Where(a => dagen.Contains(a.Datum) && a.Id != behalveId && a.GebruikerId == gebruikerId)
+        var afwezigheden = await db.Afwezigheden.VanGebruiker(gebruikerId)
+            .Where(a => dagen.Contains(a.Datum) && a.Id != behalveId)
             .Select(a => new { a.Datum, a.Soort, a.Deel })
             .ToListAsync();
         return afwezigheden
