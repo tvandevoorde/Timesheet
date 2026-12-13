@@ -1,0 +1,18 @@
+# Verwachte vondsten per geval in gevallen/: <bestand> <regel> <aantal>.
+# Regel "-" met aantal 0: geen enkele vondst, van geen enkele regel.
+# Alle waarden zijn verzonnen. Elk bestand in gevallen/ moet hier staan.
+ipv4-puntkomma.txt          ipv4-adres   1
+ipv4-spatie.txt             ipv4-adres   1
+ipv4-nieuwe-regel.txt       ipv4-adres   1
+ipv4-opeenvolgend.txt       ipv4-adres   4
+ipv4-in-zin.txt             ipv4-adres   3
+ipv4-tegen-letters.txt      ipv4-adres   2
+ipv4-naast-versiereeks.txt  ipv4-adres   1
+ipv4-toegelaten.txt         -            0
+ipv4-geen-adres.txt         -            0
+ipv4-versiereeks.txt        -            0
+e-mail-niet-toegelaten.txt  e-mailadres  1
+e-mail-verlengd-domein.txt  e-mailadres  1
+e-mail-subdomein.txt        e-mailadres  1
+e-mail-github.txt           e-mailadres  2
+e-mail-toegelaten.txt       -            0

@@ -13,13 +13,23 @@ useDefault = true
 description = "Build-uitvoer van dotnet"
 paths = ['''(?:^|[\\/])(?:src|tests)[\\/][^\\/]+[\\/](?:bin|obj)[\\/]''']
 
-# IPv4-adressen. De omringende tekens mogen geen cijfer of punt zijn, zodat
-# langere versiereeksen (1.2.3.4.5) niet als adres tellen. Een punt aan het
-# einde van een zin mag wel.
+# De testgevallen van de eigen regels bevatten met opzet verzonnen adressen.
+# Ze worden apart getest via `gitleaks stdin` (zonder pad, dus zonder deze
+# uitzondering), met een vast aantal vondsten per geval: tests/gitleaks/.
+[[allowlists]]
+description = "Testgevallen van de eigen regels"
+paths = ['''^tests[\\/]gitleaks[\\/]gevallen[\\/][^\\/]+\.txt$''']
+
+# IPv4-adressen. De grenzen zijn \b (zero-width), of een letter of _ die
+# meegenomen wordt; scheidingstekens worden nooit verbruikt, zodat
+# opeenvolgende adressen (127.0.0.1;10.20.30.40) elk apart gevonden worden.
+# Groep 1 is het adres. Cijfergroepen die er met een punt aan vastzitten
+# (1.2.3.4.5) komen mee in de match, zodat de allowlist hieronder versiereeksen
+# kan herkennen zonder de regel af te zwakken. Tests: tests/gitleaks/.
 [[rules]]
 id = "ipv4-adres"
 description = "IPv4-adres (behalve loopback, 0.0.0.0 en documentatiebereiken)"
-regex = '''(?:^|[^0-9.])((?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))(?:$|[^0-9.]|\.(?:$|[^0-9]))'''
+regex = '''(?:\b|[A-Za-z_])(?:[0-9]+\.)*((?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))(?:\.[0-9]+)*(?:\b|[A-Za-z_])'''
 secretGroup = 1
 
 [[rules.allowlists]]
@@ -33,10 +43,17 @@ regexes = [
   '''^203\.0\.113\.''',
 ]
 
-# E-mailadressen, behalve de testdomeinen en het GitHub-noreply-domein.
+# Vals-positief: versiereeksen met vijf of meer cijfergroepen (1.2.3.4.5).
+# Alleen de match zelf telt, dus een echt adres op dezelfde regel valt nog op.
+[[rules.allowlists]]
+description = "Versiereeks van vijf of meer cijfergroepen"
+regexTarget = "match"
+regexes = ['''^[A-Za-z_]?[0-9]+(?:\.[0-9]+){4,}[A-Za-z_]?$''']
+
+# E-mailadressen, behalve de testdomeinen, het GitHub-noreply-domein en noreply@github.com.
 [[rules]]
 id = "e-mailadres"
-description = "E-mailadres buiten voorbeeld.be, timesheet.test en users.noreply.github.com"
+description = "E-mailadres buiten voorbeeld.be, timesheet.test, users.noreply.github.com en noreply@github.com"
 regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
 
 [[rules.allowlists]]
@@ -45,6 +62,13 @@ regexTarget = "secret"
 regexes = [
   '''(?i)@(?:voorbeeld\.be|timesheet\.test|users\.noreply\.github\.com)$''',
 ]
+
+# De committer van commits die GitHub zelf maakt (bv. een merge via de website);
+# ook toegelaten in .githooks/toegelaten-adressen.sh. Geen persoonlijk adres.
+[[rules.allowlists]]
+description = "Committer-adres van GitHub zelf (exact)"
+regexTarget = "secret"
+regexes = ['''(?i)^noreply@github\.com$''']
 
 # Vals-positief: de test bewijst juist dat een verlengd domein geweigerd wordt.
 [[rules.allowlists]]

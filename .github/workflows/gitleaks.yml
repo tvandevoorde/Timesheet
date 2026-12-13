@@ -23,7 +23,49 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Alle controles draaien, ook als een eerdere faalt, zodat één run alles toont.
+      - name: Geen .gitleaksignore (uitzonderingen alleen in .gitleaks.toml)
+        run: |
+          bestanden="$(git ls-files -- ':(glob)**/.gitleaksignore')"
+          if [ -e .gitleaksignore ] || [ -n "$bestanden" ]; then
+            echo "::error::Er bestaat een .gitleaksignore. Uitzonderingen horen als gerichte allowlist in .gitleaks.toml (zie docs/gitleaks.md)."
+            exit 1
+          fi
+
+      # De allowlist voor bin/ en obj/ in .gitleaks.toml geldt ook voor gecommitte
+      # bestanden; daarom mag daar nooit iets gecommit zijn (ook niet in de geschiedenis).
+      - name: Geen build-uitvoer (bin/, obj/) in de repo
+        if: ${{ !cancelled() }}
+        run: |
+          patroon='(^|/)(src|tests)/[^/]+/(bin|obj)/'
+          paden="$( { git ls-files; git log --all --format= --name-only; } | grep -E "$patroon" | sort -u || true)"
+          if [ -n "$paden" ]; then
+            echo "::error::$(printf '%s\n' "$paden" | wc -l) bestand(en) onder bin/ of obj/ in de repo of de geschiedenis; gitleaks scant die niet:"
+            printf '%s\n' "$paden" | head -n 50
+            exit 1
+          fi
+
+      # Gitleaks scant geen auteur- en committer-gegevens. Bij een fout worden
+      # alleen het aantal en de commits getoond, nooit de adressen (publieke logs).
+      - name: Auteur- en committer-adressen op toegelaten domeinen
+        if: ${{ !cancelled() }}
+        run: |
+          . .githooks/toegelaten-adressen.sh
+          fout=()
+          while IFS=$'\x1f' read -r hash auteur committer; do
+            if ! email_toegelaten "$auteur" || ! email_toegelaten "$committer"; then
+              fout+=("$hash")
+            fi
+          done < <(git log --all --format='%H%x1f%ae%x1f%ce')
+          if [ "${#fout[@]}" -ne 0 ]; then
+            echo "::error::${#fout[@]} commit(s) met een auteur- of committer-adres buiten de toegelaten domeinen (zie docs/gitleaks.md):"
+            printf '%s\n' "${fout[@]}"
+            exit 1
+          fi
+
       - name: Gitleaks installeren (checksum gecontroleerd)
+        id: installeren
+        if: ${{ !cancelled() }}
         run: |
           archief="gitleaks_${GITLEAKS_VERSIE}_linux_x64.tar.gz"
           curl -fsSL -o "$RUNNER_TEMP/$archief" \
@@ -32,11 +74,20 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archief" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" version
 
+      # De testgevallen in tests/gitleaks/gevallen/ staan in een padallowlist
+      # voor de scan hieronder; hier worden ze zonder pad (stdin) getest.
+      - name: Eigen regels testen (tests/gitleaks)
+        if: ${{ !cancelled() && steps.installeren.outcome == 'success' }}
+        run: bash tests/gitleaks/controleer.sh "$RUNNER_TEMP/gitleaks"
+
+      # --ignore-gitleaks-allow: een gitleaks:allow-commentaar telt in CI niet.
       - name: Geschiedenis scannen
+        if: ${{ !cancelled() && steps.installeren.outcome == 'success' }}
         run: >
           "$RUNNER_TEMP/gitleaks" git .
           --config .gitleaks.toml
           --log-opts="--all"
+          --ignore-gitleaks-allow
           --redact
           --verbose
           --no-banner

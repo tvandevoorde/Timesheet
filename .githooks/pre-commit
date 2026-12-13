@@ -1,15 +1,43 @@
 #!/usr/bin/env bash
-# Weigert een commit als de gestagede wijzigingen een secret, een IPv4-adres
-# of een niet-toegelaten e-mailadres bevatten. Regels: .gitleaks.toml.
+# Weigert een commit als het auteur- of committer-adres niet op een toegelaten
+# domein ligt, of als de gestagede wijzigingen een secret, een IPv4-adres of
+# een niet-toegelaten e-mailadres bevatten. Regels: .gitleaks.toml.
 # Activeren: git config core.hooksPath .githooks (zie docs/gitleaks.md).
 set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+# shellcheck source=toegelaten-adressen.sh
+. "$root/.githooks/toegelaten-adressen.sh"
+
+# git var houdt rekening met user.email, author.email/committer.email en
+# GIT_AUTHOR_EMAIL/GIT_COMMITTER_EMAIL. Het adres zelf wordt niet getoond.
+for wie in AUTHOR COMMITTER; do
+  if ! ident="$(git var "GIT_${wie}_IDENT" 2>/dev/null)"; then
+    echo "pre-commit: geen e-mailadres ingesteld voor de ${wie,,}; zie docs/gitleaks.md." >&2
+    exit 1
+  fi
+  adres="${ident##*<}"
+  adres="${adres%%>*}"
+  if ! email_toegelaten "$adres"; then
+    echo "pre-commit: het e-mailadres van de ${wie,,} ligt niet op een toegelaten domein; commit geweigerd." >&2
+    echo "pre-commit: stel bv. je GitHub-noreply-adres in: git config user.email <id>+<naam>@users.noreply.github.com (zie docs/gitleaks.md)." >&2
+    exit 1
+  fi
+done
 
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is niet geïnstalleerd; installeer het eerst (zie docs/gitleaks.md)." >&2
   exit 1
 fi
 
-root="$(git rev-parse --show-toplevel)"
+# De versie staat op één plek: GITLEAKS_VERSIE in de workflow Gitleaks.
+verwacht="$(sed -n 's/^ *GITLEAKS_VERSIE: *//p' "$root/.github/workflows/gitleaks.yml" | head -n 1)"
+huidig="$(gitleaks version)"
+huidig="${huidig#v}"
+if [[ -n "$verwacht" && "$huidig" != "$verwacht" ]]; then
+  echo "pre-commit: waarschuwing: gitleaks $huidig is geïnstalleerd, CI gebruikt $verwacht (zie docs/gitleaks.md)." >&2
+fi
+
 if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose \
     --config "$root/.gitleaks.toml" "$root"; then
   echo "pre-commit: gitleaks vond gevoelige gegevens in de gestagede wijzigingen; commit geweigerd." >&2
