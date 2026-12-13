@@ -205,7 +205,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         }
 
         var afwezigheden = await EigenAfwezighedenOpAsync(db, gebruikerId, invoer.Datum);
-        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db, gebruikerId);
         if (AfwezigheidFout(invoer, afwezigheden, grens) is { } afwezigheidFout)
             fouten.Add(afwezigheidFout);
 

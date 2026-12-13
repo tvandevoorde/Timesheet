@@ -45,7 +45,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
     {
         var (klanten, dagen) = await BerekenDagenAsync(datum, datum);
         await using var db = await contextFactory.CreateDbContextAsync();
-        return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id), await InstellingenDienst.DaghelftGrensAsync(db));
+        return new DagTotaal(dagen.Single(), klanten.ToDictionary(k => k.Id), await InstellingenDienst.DaghelftGrensAsync(db, await huidigeGebruiker.IdAsync()));
     }
 
     /// <summary>Per dag van de periode de zichtbare klanten van de huidige gebruiker met gepresteerde en te presteren minuten.</summary>

@@ -60,7 +60,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
         {
             feestdag.ToTable("Feestdagen");
             feestdag.Property(f => f.Naam).HasMaxLength(FeestdagRegels.MaxNaamLengte);
-            feestdag.HasIndex(f => f.Datum).IsUnique();
+            feestdag.HasIndex(f => new { f.GebruikerId, f.Datum }).IsUnique();
             feestdag.HasOne<Gebruiker>().WithMany().HasForeignKey(f => f.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -79,16 +79,15 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
         modelBuilder.Entity<Instellingen>(instellingen =>
         {
             instellingen.ToTable("Instellingen");
-            instellingen.Property(i => i.Id).ValueGeneratedNever();
-            // Geen vaste rij meer (HasData): een rij zonder eigenaar in een lege databank zou de toewijzing van v1-gegevens uitlokken.
+            // Eén rij per gebruiker, aangemaakt bij het eerste gebruik; geen vaste rij (HasData) en geen vaste Id meer.
+            instellingen.HasIndex(i => i.GebruikerId).IsUnique();
             instellingen.HasOne<Gebruiker>().WithMany().HasForeignKey(i => i.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FeestdagJaar>(jaar =>
         {
             jaar.ToTable("FeestdagJaren");
-            jaar.HasKey(j => j.Jaar);
-            jaar.Property(j => j.Jaar).ValueGeneratedNever();
+            jaar.HasIndex(j => new { j.GebruikerId, j.Jaar }).IsUnique();
             jaar.HasOne<Gebruiker>().WithMany().HasForeignKey(j => j.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 

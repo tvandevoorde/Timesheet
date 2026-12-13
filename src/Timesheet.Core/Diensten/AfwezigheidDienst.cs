@@ -160,7 +160,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// met de nieuwe afwezigheid (samen met een afwezigheid in de andere daghelft) niet meer zouden mogen volgens §5.1.
     /// Alles of niets: één bezette dag weigert de hele invoer.
     /// </summary>
-    private static async Task<List<string>> ConflictenAsync(
+    private async Task<List<string>> ConflictenAsync(
         TimesheetDbContext db, IReadOnlyCollection<DateOnly> dagen, AfwezigheidDeel deel, int? behalveId)
     {
         var fouten = new List<string>();
@@ -174,7 +174,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ", botsend.Select(a =>
                 $"{Tijdsweergave.DagEnDatum(a.Datum)} ({string.Join("; ", a.Afwezigheden.Select(Afwezigheidsweergave.Naam))})")) + ".");
 
-        var grens = await InstellingenDienst.DaghelftGrensAsync(db);
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db, await huidigeGebruiker.IdAsync());
         var registraties = await DagInhoud.RegistratiesAsync(db, dagen, registratieFilter: (datum, start, stop) =>
             !AfwezigheidRegels.RegistratieToegestaan(
                 AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens));

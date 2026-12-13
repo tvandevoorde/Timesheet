@@ -1,8 +1,8 @@
 namespace Timesheet.Core.Domein;
 
 /// <summary>
-/// De algemene instellingen: hoogstens één rij, met <see cref="Id"/> = <see cref="InstellingenRegels.EnigeId"/>.
-/// Zonder rij geldt de standaardwaarde; de rij ontstaat bij de eerste aanpassing.
+/// De algemene instellingen van een <b>Gebruiker</b>: hoogstens één rij per gebruiker,
+/// aangemaakt met de standaardwaarden bij het eerste gebruik.
 /// </summary>
 public class Instellingen
 {

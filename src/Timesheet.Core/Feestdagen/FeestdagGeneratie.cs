@@ -5,7 +5,8 @@ using Timesheet.Core.Domein;
 namespace Timesheet.Core.Feestdagen;
 
 /// <summary>
-/// Maakt de Belgische feestdagen van een jaar aan de eerste keer dat dat jaar gebruikt wordt (plan.md §6).
+/// Maakt de Belgische feestdagen van een jaar aan de eerste keer dat een gebruiker dat jaar gebruikt (plan.md §6).
+/// Elke gebruiker heeft een eigen lijst: alles hier werkt op de feestdagen en jaren van één gebruiker.
 /// Diensten lezen feestdagen alleen via <see cref="InPeriodeAsync"/>, dat de generatie garandeert.
 /// </summary>
 internal static class FeestdagGeneratie
@@ -20,7 +21,7 @@ internal static class FeestdagGeneratie
         await using var db = await contextFactory.CreateDbContextAsync();
         return await db.Feestdagen
             .AsNoTracking()
-            .Where(f => f.Datum >= van && f.Datum <= tot)
+            .Where(f => f.GebruikerId == gebruikerId && f.Datum >= van && f.Datum <= tot)
             .OrderBy(f => f.Datum)
             .ToListAsync();
     }
@@ -32,7 +33,7 @@ internal static class FeestdagGeneratie
     public static async Task ZorgVoorJaarAsync(IDbContextFactory<TimesheetDbContext> contextFactory, int gebruikerId, int jaar)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        if (await db.FeestdagJaren.AnyAsync(j => j.Jaar == jaar))
+        if (await db.FeestdagJaren.AnyAsync(j => j.GebruikerId == gebruikerId && j.Jaar == jaar))
             return;
 
         db.FeestdagJaren.Add(new FeestdagJaar { Jaar = jaar, GebruikerId = gebruikerId });
@@ -53,7 +54,7 @@ internal static class FeestdagGeneratie
         var van = Kalenderjaar.EersteDag(jaar);
         var tot = Kalenderjaar.LaatsteDag(jaar);
         var bestaand = (await db.Feestdagen
-                .Where(f => f.Datum >= van && f.Datum <= tot)
+                .Where(f => f.GebruikerId == gebruikerId && f.Datum >= van && f.Datum <= tot)
                 .Select(f => f.Datum)
                 .ToListAsync())
             .ToHashSet();
