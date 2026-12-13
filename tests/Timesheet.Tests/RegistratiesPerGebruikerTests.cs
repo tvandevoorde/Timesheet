@@ -9,6 +9,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
     private static readonly DateOnly Dinsdag = new(2026, 2, 3);
 
     private readonly TestDatabank _db = new();
+    private readonly VasteGebruiker _b;
     private readonly KlantDienst _klantenA;
     private readonly KlantDienst _klantenB;
     private readonly RegistratieDienst _registratiesA;
@@ -20,7 +21,7 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
     {
         var klok = VasteKlok.Op(2026, 2, 10);
         var a = VasteGebruiker.In(_db, "a@voorbeeld.be");
-        var b = VasteGebruiker.In(_db, "b@voorbeeld.be");
+        var b = _b = VasteGebruiker.In(_db, "b@voorbeeld.be");
         _klantenA = new KlantDienst(_db, klok, a);
         _klantenB = new KlantDienst(_db, klok, b);
         _registratiesA = new RegistratieDienst(_db, a);
@@ -106,6 +107,22 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
         var klant = Assert.Single(dagB.Dag.Klanten);
         Assert.Equal((acmeB.Klant, 60, 480), (klant.KlantId, klant.GepresteerdeMinuten, klant.TePresterenMinuten));
         Assert.Equal([acmeB.Klant], dagB.Klanten.Keys);
+    }
+
+    [Fact]
+    public async Task De_waarschuwing_bij_een_nieuwe_feestdag_van_B_noemt_alleen_zijn_eigen_registraties()
+    {
+        var acme = await KlantMetProjectAsync(_klantenA, "Acme", "AC");
+        var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
+        await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acme, "09:00", "10:00", "Van A")));
+        await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(beta, "13:00", "14:00", "Van B")));
+
+        var resultaat = await new FeestdagDienst(_db, _b).ToevoegenAsync(Dinsdag, "Brugdag");
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        var waarschuwing = Assert.Single(resultaat.Waarschuwingen);
+        Assert.Contains(": BE 13:00–14:00 Van B. ", waarschuwing);
+        Assert.DoesNotContain("Van A", waarschuwing);
     }
 
     /// <summary>B krijgt bij A's id dezelfde fout als bij een onbestaand id.</summary>
