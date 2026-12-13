@@ -1,0 +1,93 @@
+using Timesheet.Core.Diensten;
+
+namespace Timesheet.Tests;
+
+/// <summary>Registraties zijn per <b>Gebruiker</b> gescheiden, via de klant van het project.</summary>
+public sealed class RegistratiesPerGebruikerTests : IDisposable
+{
+    private static readonly DateOnly Dinsdag = new(2026, 2, 3);
+
+    private readonly TestDatabank _db = new();
+    private readonly KlantDienst _klantenA;
+    private readonly KlantDienst _klantenB;
+    private readonly RegistratieDienst _registratiesA;
+    private readonly RegistratieDienst _registratiesB;
+
+    public RegistratiesPerGebruikerTests()
+    {
+        var klok = VasteKlok.Op(2026, 2, 10);
+        var a = VasteGebruiker.In(_db, "a@voorbeeld.be");
+        var b = VasteGebruiker.In(_db, "b@voorbeeld.be");
+        _klantenA = new KlantDienst(_db, klok, a);
+        _klantenB = new KlantDienst(_db, klok, b);
+        _registratiesA = new RegistratieDienst(_db, a);
+        _registratiesB = new RegistratieDienst(_db, b);
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    private static async Task<(int Klant, int Project)> KlantMetProjectAsync(KlantDienst dienst, string naam = "Acme", string code = "AC")
+    {
+        var klant = (await dienst.AanmakenAsync(new KlantInvoer(naam, code, "#1f77b4"))).Waarde;
+        await dienst.WeekregelingToevoegenAsync(klant, new DateOnly(2026, 1, 1), 40m);
+        var project = (await dienst.ProjectToevoegenAsync(klant, "Algemeen")).Waarde;
+        return (klant, project);
+    }
+
+    private static RegistratieInvoer Invoer((int Klant, int Project) kp, string start, string stop, string omschrijving = "Werk") =>
+        new(kp.Klant, kp.Project, Dinsdag, TimeOnly.Parse(start), TimeOnly.Parse(stop), omschrijving);
+
+    private static async Task<int> GeslaagdAsync(Task<Resultaat<int>> actie)
+    {
+        var resultaat = await actie;
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+        return resultaat.Waarde;
+    }
+
+    [Fact]
+    public async Task B_mag_registreren_op_hetzelfde_moment_als_A()
+    {
+        var acme = await KlantMetProjectAsync(_klantenA);
+        var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
+        await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acme, "10:00", "12:00")));
+
+        await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(beta, "10:00", "12:00")));
+    }
+
+    [Fact]
+    public async Task B_ziet_de_registraties_van_A_niet()
+    {
+        var acme = await KlantMetProjectAsync(_klantenA);
+        var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
+        await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acme, "09:00", "10:00", "Van A")));
+        await GeslaagdAsync(_registratiesB.ToevoegenAsync(Invoer(beta, "13:00", "14:00", "Van B")));
+
+        Assert.Equal(["Van B"], (await _registratiesB.VanDagAsync(Dinsdag)).Select(r => r.Omschrijving));
+        Assert.Equal(["Van A"], (await _registratiesA.VanDagAsync(Dinsdag)).Select(r => r.Omschrijving));
+    }
+
+    /// <summary>B krijgt bij A's id dezelfde fout als bij een onbestaand id.</summary>
+    private static async Task AlsOnbestaandAsync(Func<int, Task<Resultaat>> actie, int idVanA)
+    {
+        var onbestaand = await actie(999);
+        var vanA = await actie(idVanA);
+
+        Assert.False(vanA.Geslaagd);
+        Assert.Equal(onbestaand.Fouten, vanA.Fouten);
+    }
+
+    [Fact]
+    public async Task B_kan_de_registratie_van_A_niet_aanpassen_of_verwijderen()
+    {
+        var acme = await KlantMetProjectAsync(_klantenA);
+        var beta = await KlantMetProjectAsync(_klantenB, "Beta", "BE");
+        var vanA = await GeslaagdAsync(_registratiesA.ToevoegenAsync(Invoer(acme, "09:00", "10:00", "Van A")));
+
+        await AlsOnbestaandAsync(id => _registratiesB.AanpassenAsync(id, Invoer(beta, "14:00", "15:00", "Gekaapt")), vanA);
+        await AlsOnbestaandAsync(_registratiesB.VerwijderenAsync, vanA);
+
+        var registratie = Assert.Single(await _registratiesA.VanDagAsync(Dinsdag));
+        Assert.Equal((vanA, acme.Project, new TimeOnly(9, 0), "Van A"),
+            (registratie.Id, registratie.ProjectId, registratie.Start, registratie.Omschrijving));
+    }
+}

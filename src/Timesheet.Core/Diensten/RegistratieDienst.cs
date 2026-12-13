@@ -31,10 +31,11 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// <summary>De registraties van een dag; de feestdagen van dat jaar worden daarbij gegenereerd als dat nog niet gebeurd is.</summary>
     public async Task<IReadOnlyList<RegistratieItem>> VanDagAsync(DateOnly datum)
     {
-        _ = await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum, datum);
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        _ = await FeestdagGeneratie.InPeriodeAsync(contextFactory, gebruikerId, datum, datum);
 
         await using var db = await contextFactory.CreateDbContextAsync();
-        var registraties = await db.Registraties
+        var registraties = await EigenRegistraties(db, gebruikerId)
             .Where(r => r.Datum == datum)
             .Select(r => new RegistratieItem(
                 r.Id, r.Project.KlantId, r.Project.Klant.Code, r.Project.Klant.Kleur, r.ProjectId, r.Project.Naam,
@@ -73,11 +74,11 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
             .ToListAsync();
     }
 
-    private static async Task<(int ProjectId, int KlantId)?> HuidigProjectVanAsync(TimesheetDbContext db, int? registratieId)
+    private async Task<(int ProjectId, int KlantId)?> HuidigProjectVanAsync(TimesheetDbContext db, int? registratieId)
     {
         if (registratieId is null)
             return null;
-        var project = await db.Registraties
+        var project = await EigenRegistraties(db, await huidigeGebruiker.IdAsync())
             .Where(r => r.Id == registratieId)
             .Select(r => new { r.ProjectId, r.Project.KlantId })
             .SingleOrDefaultAsync();
@@ -101,7 +102,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     public async Task<Resultaat> AanpassenAsync(int id, RegistratieInvoer invoer)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var registratie = await db.Registraties.FindAsync(id);
+        var registratie = await EigenRegistratieAsync(db, id);
         if (registratie is null)
             return Resultaat.Mislukt([RegistratieBestaatNiet]);
 
@@ -127,7 +128,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     public async Task<Resultaat> VerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var registratie = await db.Registraties.FindAsync(id);
+        var registratie = await EigenRegistratieAsync(db, id);
         if (registratie is null)
             return Resultaat.Mislukt([RegistratieBestaatNiet]);
 
@@ -136,9 +137,19 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         return Resultaat.Ok();
     }
 
-    /// <summary>Validatieregels uit plan.md §5.1.</summary>
-    private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
+    /// <summary>De registraties van de huidige gebruiker; een registratie hangt via de klant van haar project aan een gebruiker.</summary>
+    private static IQueryable<Registratie> EigenRegistraties(TimesheetDbContext db, int gebruikerId) =>
+        db.Registraties.Where(r => r.Project.Klant.GebruikerId == gebruikerId);
+
+    /// <summary>Een eigen registratie, of null als ze niet bestaat of van een andere gebruiker is.</summary>
+    private async Task<Registratie?> EigenRegistratieAsync(TimesheetDbContext db, int id) =>
+        await EigenRegistraties(db, await huidigeGebruiker.IdAsync()).SingleOrDefaultAsync(r => r.Id == id);
+
+    /// <summary>Validatieregels uit plan.md §5.1, binnen de gegevens van de huidige gebruiker.</summary>
+    private async Task<List<string>> ValideerAsync(TimesheetDbContext db, RegistratieInvoer invoer, Registratie? bestaande)
     {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+
         var fouten = new List<string>();
 
         if (invoer.KlantId is null)
@@ -193,7 +204,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
 
         var nieuweStart = invoer.Start!.Value;
         var nieuweStop = invoer.Stop!.Value;
-        var andere = await db.Registraties
+        var andere = await EigenRegistraties(db, gebruikerId)
             .Where(r => r.Datum == invoer.Datum && r.Id != (bestaande == null ? 0 : bestaande.Id))
             .Select(r => new { r.Start, r.Stop, KlantCode = r.Project.Klant.Code })
             .ToListAsync();
