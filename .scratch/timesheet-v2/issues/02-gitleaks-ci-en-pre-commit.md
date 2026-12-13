@@ -1,6 +1,7 @@
 # 02: Gitleaks in CI, in Publiceren en als pre-commit hook
 
 **Status:** ready-for-agent
+Closed: 2026-12-13
 **Category:** enhancement
 **Blocked by:** 01
 
@@ -39,4 +40,4 @@ Spec: [../spec.md](../spec.md) (Preventie met gitleaks)
 - Auteur/committer: de hook weigert een adres buiten de toegelaten domeinen (`git var`, dus `user.email` en `GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL`); CI controleert alle commits en toont alleen aantal en hashes. Gedeelde lijst: `.githooks/toegelaten-adressen.sh`. `noreply@github.com` (committer van merges via de website) is toegelaten, ook in `.gitleaks.toml`.
 - CI: `--ignore-gitleaks-allow` (ook in Publiceren, via de herbruikbare workflow), faalt bij een `.gitleaksignore` en bij bestanden onder `src|tests/*/bin|obj` in de index of de geschiedenis. De padallowlist voor bin/obj blijft voor `gitleaks dir .` na een build.
 - `docs/gitleaks.md`: installatie vastgepind op 8.30.1; de versie staat op één plek (`GITLEAKS_VERSIE` in de workflow), de hook waarschuwt bij een afwijkende lokale versie.
-- Verwacht tot ticket 03 klaar is: de Gitleaks-workflow (en dus Publiceren) faalt op twee punten: de geschiedenis-scan (`ipv4-adres` 15 vondsten in 3 commits, allemaal `deploy/README.md`, zelfde aantal als hierboven) en de adrescontrole (alle commits tot nu toe hebben een auteur-/committer-adres buiten de toegelaten domeinen). Werkmap: 0 vondsten.
+- Verwacht tot ticket 03 klaar is: de Gitleaks-workflow (en dus Publiceren) faalt op twee punten: de geschiedenis-scan (`ipv4-adres` 15 vondsten in 3 commits, allemaal `deploy/README.md`, zelfde aantal als hierboven) en de adrescontrole (alle commits tot nu toe hebben een auteur-/committer-adres buiten de toegelaten domeinen). Werkmap: 0 vondsten.- Gesloten: alle acceptatiecriteria gehaald, code-review (Standards, Spec, Adversarial) verwerkt op branch `timesheet-v2`. De gitleaks-workflow (en dus Publiceren) faalt op de huidige geschiedenis tot ticket 03 klaar is; dat is zo bedoeld.
