@@ -102,7 +102,9 @@ else
   fouten=$((fouten + 1))
 fi
 releasenaam "$nieuw" ja
-releasenaam 20261213120000-a1b2c3d4e5f6 ja        # oude releases: manueel terugzetten blijft kunnen
+# Een v1-release (zonder versie) op de gemigreerde databank toont de gegevens van
+# alle gebruikers aan iedereen: terug naar v1 kan alleen met een back-up (deploy/README.md).
+releasenaam 20261213120000-a1b2c3d4e5f6 nee
 releasenaam 20261213120000-v-a1b2c3d4e5f6 nee
 releasenaam "20261213120000-v42-a1b2c3d4e5f6;x" nee
 releasenaam ../20261213120000-v42-a1b2c3d4e5f6 nee

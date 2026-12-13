@@ -95,7 +95,12 @@ Timesheet__EigenaarBestaandeGegevens=eigenaar@voorbeeld.be
   dan start de app niet (zie `journalctl -u timesheet`) en gaat de vorige release terug live.
 - De gebruiker wordt aangemaakt als hij nog niet bestaat; het adres hoeft daarvoor niet in de toegelaten
   e-mailadressen te staan (om aan te melden natuurlijk wel). Hoofdletters en spaties maken geen verschil.
-- Daarna doet de stap niets meer: de instelling mag blijven staan of weg. Een nieuwe, lege databank heeft ze niet nodig.
+- Na de toewijzing doet de stap niets meer zolang er geen rijen zonder eigenaar bijkomen. Laat de instelling
+  gewoon staan: rijen zonder eigenaar ontstaan opnieuw als iemand een back-up van vóór de overgang terugzet en er
+  daarna weer een release met gebruikers live gaat (zie *Terugrollen*), of als er toch een v1-release op de databank
+  draait. Staat de instelling er dan niet, dan start de app niet. Haal ze pas weg als geen van beide nog kan, bv.
+  zodra er in `/var/backups/timesheet` geen back-ups van vóór de overgang meer zijn en je niet meer naar v1 teruggaat.
+  Een nieuwe, lege databank heeft ze niet nodig.
 
 ### 5. GitHub
 
@@ -141,6 +146,30 @@ ssh root@<server-ip>
 ls -1t /opt/timesheet/releases
 timesheet-activeer <release>
 ```
+
+`timesheet-activeer` aanvaardt alleen releases met een versie in de naam (`<jjjjmmdduummss>-v<run-nummer>-<commit>`).
+Een release van vóór de gebruikers (v1, zonder `-v<run-nummer>`) weigert het: op de gemigreerde databank zou v1 de
+gegevens van alle gebruikers aan iedereen tonen en nieuwe rijen zonder eigenaar maken.
+
+Terug naar v1 kan alleen samen met een back-up van de databank van vóór de overgang. Alles wat sindsdien ingegeven
+is, gaat dan verloren.
+
+```bash
+ssh root@<server-ip>
+ls -1t /var/backups/timesheet            # kies een back-up van vóór de eerste release met gebruikers
+ls -1t /opt/timesheet/releases           # en een v1-release (zonder -v<run-nummer>)
+systemctl stop timesheet
+cp /var/lib/timesheet/timesheet.db /root/timesheet-v2-$(date +%F).db   # de huidige databank bewaren
+rm -f /var/lib/timesheet/timesheet.db-wal /var/lib/timesheet/timesheet.db-shm
+install -o timesheet -g timesheet -m 0600 /var/backups/timesheet/<back-up>.db /var/lib/timesheet/timesheet.db
+ln -sfn /opt/timesheet/releases/<v1-release> /opt/timesheet/current
+systemctl start timesheet
+curl -fsS http://127.0.0.1:5000/health
+```
+
+Back-ups blijven 14 dagen staan en de laatste 5 releases blijven bewaard: zonder back-up of v1-release van vóór de
+overgang kan je niet meer naar v1. Ga je later opnieuw naar een release met gebruikers, dan wijst de opstart de
+v1-gegevens weer toe aan `Timesheet__EigenaarBestaandeGegevens` (zie hierboven).
 
 ## Lokaal ontwikkelen met Google
 
