@@ -15,7 +15,7 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212111220_WeekregelingWerkdagen";
+    public override string LastMigrationId => "20261213193416_Gebruikers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -36,6 +36,9 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("TEXT");
 
+                b.Property<int?>("GebruikerId")
+                    .HasColumnType("INTEGER");
+
                 b.Property<int?>("KlantId")
                     .HasColumnType("INTEGER");
 
@@ -45,6 +48,8 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("GebruikerId");
 
                 b.HasIndex("KlantId");
 
@@ -63,6 +68,9 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("Datum")
                     .HasColumnType("TEXT");
 
+                b.Property<int?>("GebruikerId")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Naam")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -73,6 +81,8 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Datum")
                     .IsUnique();
 
+                b.HasIndex("GebruikerId");
+
                 b.ToTable("Feestdagen");
             });
 
@@ -81,9 +91,36 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Jaar")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("GebruikerId")
+                    .HasColumnType("INTEGER");
+
                 b.HasKey("Jaar");
 
+                b.HasIndex("GebruikerId");
+
                 b.ToTable("FeestdagJaren");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Gebruiker", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTimeOffset>("AangemaaktOp")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Email")
+                    .IsRequired()
+                    .HasMaxLength(320)
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Email")
+                    .IsUnique();
+
+                b.ToTable("Gebruikers");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
@@ -94,16 +131,14 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly>("DaghelftGrens")
                     .HasColumnType("TEXT");
 
+                b.Property<int?>("GebruikerId")
+                    .HasColumnType("INTEGER");
+
                 b.HasKey("Id");
 
-                b.ToTable("Instellingen");
+                b.HasIndex("GebruikerId");
 
-                b.HasData(
-                    new
-                    {
-                        Id = 1,
-                        DaghelftGrens = new TimeOnly(12, 0, 0)
-                    });
+                b.ToTable("Instellingen");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Klant", b =>
@@ -121,6 +156,9 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("Gearchiveerd")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("GebruikerId")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Kleur")
                     .IsRequired()
                     .HasMaxLength(7)
@@ -136,6 +174,8 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Code")
                     .IsUnique();
+
+                b.HasIndex("GebruikerId");
 
                 b.HasIndex("Naam")
                     .IsUnique();
@@ -229,12 +269,49 @@ partial class TimesheetDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Timesheet.Core.Domein.Afwezigheid", b =>
             {
+                b.HasOne("Timesheet.Core.Domein.Gebruiker", null)
+                    .WithMany()
+                    .HasForeignKey("GebruikerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Timesheet.Core.Domein.Klant", "Klant")
                     .WithMany()
                     .HasForeignKey("KlantId")
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("Klant");
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Feestdag", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Gebruiker", null)
+                    .WithMany()
+                    .HasForeignKey("GebruikerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.FeestdagJaar", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Gebruiker", null)
+                    .WithMany()
+                    .HasForeignKey("GebruikerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Gebruiker", null)
+                    .WithMany()
+                    .HasForeignKey("GebruikerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Timesheet.Core.Domein.Klant", b =>
+            {
+                b.HasOne("Timesheet.Core.Domein.Gebruiker", null)
+                    .WithMany()
+                    .HasForeignKey("GebruikerId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.Project", b =>

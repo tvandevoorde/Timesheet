@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Feestdagen;
 using Timesheet.Core.Weergave;
 
@@ -33,7 +34,7 @@ public record AfwezigheidToevoeging(IReadOnlyList<DateOnly> Aangemaakt, IReadOnl
 
 public record AfwezigheidTotaal(AfwezigheidSoort Soort, decimal Dagen);
 
-public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
+public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFactory, IHuidigeGebruiker huidigeGebruiker)
 {
 
     private const string SoortVerplicht = "Kies een soort afwezigheid.";
@@ -72,8 +73,11 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (fouten.Count > 0)
             return Resultaat<AfwezigheidToevoeging>.Mislukt(fouten);
 
-        db.Afwezigheden.AddRange(dagen.Select(datum =>
-            new Afwezigheid { Datum = datum, Soort = invoer.Soort!.Value, Deel = invoer.Deel, KlantId = invoer.KlantId }));
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        db.Afwezigheden.AddRange(dagen.Select(datum => new Afwezigheid
+        {
+            Datum = datum, Soort = invoer.Soort!.Value, Deel = invoer.Deel, KlantId = invoer.KlantId, GebruikerId = gebruikerId,
+        }));
         if (!await OpslaanAsync(db))
             return Resultaat<AfwezigheidToevoeging>.Mislukt([AfwezigheidNietOpgeslagen]);
         return Resultaat<AfwezigheidToevoeging>.Ok(new AfwezigheidToevoeging(dagen, overgeslagen));
@@ -140,7 +144,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var afwezigheden = await VanJaarAsync(jaar);
         if (afwezigheden.Count == 0)
             return [];
-        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar)))
+        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar)))
             .Select(f => f.Datum)
             .ToHashSet();
         return afwezigheden
@@ -236,7 +240,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// <summary>Splitst een periode in werkdagen en overgeslagen dagen (weekend of feestdag, plan.md §5.2).</summary>
     private async Task<(List<DateOnly> Werkdagen, List<OvergeslagenDag> Overgeslagen)> WerkdagenAsync(DateOnly van, DateOnly tot)
     {
-        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, van, tot))
+        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), van, tot))
             .ToDictionary(f => f.Datum, f => f.Naam);
         var werkdagen = new List<DateOnly>();
         var overgeslagen = new List<OvergeslagenDag>();
@@ -263,7 +267,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             return [];
         var van = Kalenderjaar.EersteDag(jaar);
         var tot = Kalenderjaar.LaatsteDag(jaar);
-        await FeestdagGeneratie.InPeriodeAsync(contextFactory, van, tot);
+        await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), van, tot);
 
         await using var db = await contextFactory.CreateDbContextAsync();
         return await db.Afwezigheden

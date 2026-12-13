@@ -23,6 +23,9 @@ public class Afwezigheid
     public AfwezigheidSoort Soort { get; set; }
     public AfwezigheidDeel Deel { get; set; }
 
+    /// <summary>De eigenaar; null alleen voor gegevens uit v1, tot de toewijzing bij de opstart (<see cref="Gebruikers.BestaandeGegevensToewijzing"/>).</summary>
+    public int? GebruikerId { get; set; }
+
     /// <summary>Alleen bij <see cref="AfwezigheidSoort.Opleiding"/>: de klant voor wie de opleiding als gepresteerd telt.</summary>
     public int? KlantId { get; set; }
     public Klant? Klant { get; set; }

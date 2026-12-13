@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 
 namespace Timesheet.Core.Diensten;
 
-public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
+public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFactory, IHuidigeGebruiker huidigeGebruiker)
 {
     public async Task<TimeOnly> DaghelftGrensAsync()
     {
@@ -33,7 +34,7 @@ public class InstellingenDienst(IDbContextFactory<TimesheetDbContext> contextFac
         await using var db = await contextFactory.CreateDbContextAsync();
         var instellingen = await db.Instellingen.FindAsync(InstellingenRegels.EnigeId);
         if (instellingen is null)
-            db.Instellingen.Add(instellingen = new Instellingen { Id = InstellingenRegels.EnigeId });
+            db.Instellingen.Add(instellingen = new Instellingen { Id = InstellingenRegels.EnigeId, GebruikerId = await huidigeGebruiker.IdAsync() });
         instellingen.DaghelftGrens = grens.Value;
         await db.SaveChangesAsync();
         return Resultaat.Ok();

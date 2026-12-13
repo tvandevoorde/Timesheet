@@ -8,7 +8,7 @@ public sealed class WeekregelingenTests : IDisposable
     private readonly TestDatabank _db = new();
     private readonly KlantDienst _klanten;
 
-    public WeekregelingenTests() => _klanten = new KlantDienst(_db, VasteKlok.Op(2026, 3, 15));
+    public WeekregelingenTests() => _klanten = new KlantDienst(_db, VasteKlok.Op(2026, 3, 15), _db.Standaardgebruiker);
 
     public void Dispose() => _db.Dispose();
 

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Feestdagen;
 
 namespace Timesheet.Core.Diensten;
@@ -17,7 +18,7 @@ public record Jaaroverzicht(int Jaar, bool HeeftKlanten, IReadOnlyDictionary<int
 /// <param name="DaghelftGrens">De huidige daghelftgrens, voor wat een halve afwezigheid betekent voor registraties.</param>
 public record DagTotaal(DagOverzicht Dag, IReadOnlyDictionary<int, OverzichtKlant> Klanten, TimeOnly DaghelftGrens);
 
-public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok)
+public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok, IHuidigeGebruiker huidigeGebruiker)
 {
     /// <summary>Het overzicht van een jaar; een ongeldig jaar (zie <see cref="Kalenderjaar.IsGeldig"/>) geeft een leeg overzicht.</summary>
     public async Task<Jaaroverzicht> BerekenAsync(int jaar)
@@ -50,7 +51,7 @@ public class JaaroverzichtDienst(IDbContextFactory<TimesheetDbContext> contextFa
     /// <summary>Per dag van de periode de zichtbare klanten met gepresteerde en te presteren minuten.</summary>
     private async Task<(List<OverzichtKlant> Klanten, List<DagOverzicht> Dagen)> BerekenDagenAsync(DateOnly van, DateOnly tot)
     {
-        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, van, tot))
+        var feestdagen = (await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), van, tot))
             .ToDictionary(f => f.Datum, f => f.Naam);
 
         await using var db = await contextFactory.CreateDbContextAsync();

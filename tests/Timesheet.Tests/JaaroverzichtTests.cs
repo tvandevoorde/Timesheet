@@ -13,8 +13,8 @@ public sealed class JaaroverzichtTests : IDisposable
     public JaaroverzichtTests()
     {
         var klok = VasteKlok.Op(2026, 2, 10);
-        _klanten = new KlantDienst(_db, klok);
-        _overzicht = new JaaroverzichtDienst(_db, klok);
+        _klanten = new KlantDienst(_db, klok, _db.Standaardgebruiker);
+        _overzicht = new JaaroverzichtDienst(_db, klok, _db.Standaardgebruiker);
     }
 
     public void Dispose() => _db.Dispose();

@@ -19,10 +19,10 @@ public sealed class GeboekteKlantenTests : IDisposable
     public GeboekteKlantenTests()
     {
         var klok = VasteKlok.Op(2026, 2, 10);
-        _klanten = new KlantDienst(_db, klok);
-        _registraties = new RegistratieDienst(_db);
-        _afwezigheden = new AfwezigheidDienst(_db);
-        _overzicht = new JaaroverzichtDienst(_db, klok);
+        _klanten = new KlantDienst(_db, klok, _db.Standaardgebruiker);
+        _registraties = new RegistratieDienst(_db, _db.Standaardgebruiker);
+        _afwezigheden = new AfwezigheidDienst(_db, _db.Standaardgebruiker);
+        _overzicht = new JaaroverzichtDienst(_db, klok, _db.Standaardgebruiker);
     }
 
     public void Dispose() => _db.Dispose();

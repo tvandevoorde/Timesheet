@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Feestdagen;
 using Timesheet.Core.Weergave;
 
@@ -8,7 +9,7 @@ namespace Timesheet.Core.Diensten;
 
 public record FeestdagItem(int Id, DateOnly Datum, string Naam);
 
-public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory)
+public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory, IHuidigeGebruiker huidigeGebruiker)
 {
     private const string FeestdagBestaatNiet = "Deze feestdag bestaat niet (meer).";
     private const string FeestdagNietOpgeslagen = "De feestdag kon niet opgeslagen worden: er staat intussen al een feestdag op die datum.";
@@ -18,20 +19,20 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     {
         if (!Kalenderjaar.IsGeldig(jaar))
             return [];
-        var feestdagen = await FeestdagGeneratie.InPeriodeAsync(contextFactory, Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar));
+        var feestdagen = await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), Kalenderjaar.EersteDag(jaar), Kalenderjaar.LaatsteDag(jaar));
         return feestdagen.Select(f => new FeestdagItem(f.Id, f.Datum, f.Naam)).ToList();
     }
 
     public async Task<Resultaat<int>> ToevoegenAsync(DateOnly datum, string naam)
     {
-        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, datum.Year);
+        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum.Year);
         await using var db = await contextFactory.CreateDbContextAsync();
 
         (naam, var fouten) = await ValideerAsync(db, datum, naam, bestaandeId: null);
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
-        var feestdag = new Feestdag { Datum = datum, Naam = naam };
+        var feestdag = new Feestdag { Datum = datum, Naam = naam, GebruikerId = await huidigeGebruiker.IdAsync() };
         db.Feestdagen.Add(feestdag);
         if (!await OpslaanAsync(db))
             return Resultaat<int>.Mislukt([FeestdagNietOpgeslagen]);
@@ -58,7 +59,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
 
     public async Task<Resultaat> AanpassenAsync(int id, DateOnly datum, string naam)
     {
-        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, datum.Year);
+        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), datum.Year);
         await using var db = await contextFactory.CreateDbContextAsync();
         var feestdag = await db.Feestdagen.FindAsync(id);
         if (feestdag is null)
@@ -93,10 +94,10 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
     {
         if (!Kalenderjaar.IsGeldig(jaar))
             return Resultaat<int>.Mislukt([$"{jaar} is geen geldig jaar."]);
-        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, jaar);
+        await FeestdagGeneratie.ZorgVoorJaarAsync(contextFactory, await huidigeGebruiker.IdAsync(), jaar);
         await using var db = await contextFactory.CreateDbContextAsync();
 
-        var aantal = await FeestdagGeneratie.OntbrekendeToevoegenAsync(db, jaar);
+        var aantal = await FeestdagGeneratie.OntbrekendeToevoegenAsync(db, await huidigeGebruiker.IdAsync(), jaar);
         if (!await OpslaanAsync(db))
             return Resultaat<int>.Mislukt([FeestdagNietOpgeslagen]);
         return Resultaat<int>.Ok(aantal);

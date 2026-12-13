@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 
 namespace Timesheet.Core.Data;
 
@@ -13,6 +14,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
     public DbSet<FeestdagJaar> FeestdagJaren => Set<FeestdagJaar>();
     public DbSet<Afwezigheid> Afwezigheden => Set<Afwezigheid>();
     public DbSet<Instellingen> Instellingen => Set<Instellingen>();
+    public DbSet<Gebruiker> Gebruikers => Set<Gebruiker>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,6 +26,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             klant.Property(k => k.Kleur).HasMaxLength(KlantRegels.KleurLengte);
             klant.HasIndex(k => k.Naam).IsUnique();
             klant.HasIndex(k => k.Code).IsUnique();
+            klant.HasOne<Gebruiker>().WithMany().HasForeignKey(k => k.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Project>(project =>
@@ -57,6 +60,7 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             feestdag.ToTable("Feestdagen");
             feestdag.Property(f => f.Naam).HasMaxLength(FeestdagRegels.MaxNaamLengte);
             feestdag.HasIndex(f => f.Datum).IsUnique();
+            feestdag.HasOne<Gebruiker>().WithMany().HasForeignKey(f => f.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Afwezigheid>(afwezigheid =>
@@ -68,17 +72,15 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
                 .OnDelete(DeleteBehavior.Restrict);
             // Vangnet voor "per dag één hele dag, per daghelft één afwezigheid"; de dienst valideert de rest.
             afwezigheid.HasIndex(a => new { a.Datum, a.Deel }).IsUnique();
+            afwezigheid.HasOne<Gebruiker>().WithMany().HasForeignKey(a => a.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Instellingen>(instellingen =>
         {
             instellingen.ToTable("Instellingen");
             instellingen.Property(i => i.Id).ValueGeneratedNever();
-            instellingen.HasData(new Instellingen
-            {
-                Id = InstellingenRegels.EnigeId,
-                DaghelftGrens = InstellingenRegels.StandaardDaghelftGrens,
-            });
+            // Geen vaste rij meer (HasData): een rij zonder eigenaar in een lege databank zou de toewijzing van v1-gegevens uitlokken.
+            instellingen.HasOne<Gebruiker>().WithMany().HasForeignKey(i => i.GebruikerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FeestdagJaar>(jaar =>
@@ -86,6 +88,14 @@ public class TimesheetDbContext(DbContextOptions<TimesheetDbContext> options) : 
             jaar.ToTable("FeestdagJaren");
             jaar.HasKey(j => j.Jaar);
             jaar.Property(j => j.Jaar).ValueGeneratedNever();
+            jaar.HasOne<Gebruiker>().WithMany().HasForeignKey(j => j.GebruikerId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Gebruiker>(gebruiker =>
+        {
+            gebruiker.ToTable("Gebruikers");
+            gebruiker.Property(g => g.Email).HasMaxLength(GebruikerRegels.MaxEmailLengte);
+            gebruiker.HasIndex(g => g.Email).IsUnique();
         });
     }
 }

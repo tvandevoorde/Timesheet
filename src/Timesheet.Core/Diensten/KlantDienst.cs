@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Timesheet.Core.Berekening;
 using Timesheet.Core.Data;
 using Timesheet.Core.Domein;
+using Timesheet.Core.Gebruikers;
 using Timesheet.Core.Weergave;
 
 namespace Timesheet.Core.Diensten;
@@ -15,7 +16,7 @@ public record ProjectItem(int Id, int KlantId, string Naam, bool Gearchiveerd);
 
 public record WeekregelingItem(int Id, int KlantId, DateOnly GeldigVanaf, int WeekMinuten, Werkdagen Werkdagen, int DagMinuten);
 
-public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok)
+public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, TimeProvider klok, IHuidigeGebruiker huidigeGebruiker)
 {
     private const string KlantBestaatNiet = "Deze klant bestaat niet (meer).";
     private const string ProjectBestaatNiet = "Dit project bestaat niet (meer).";
@@ -76,7 +77,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         if (fouten.Count > 0)
             return Resultaat<int>.Mislukt(fouten);
 
-        var klant = new Klant { Naam = genormaliseerd.Naam, Code = genormaliseerd.Code, Kleur = genormaliseerd.Kleur };
+        var klant = new Klant { Naam = genormaliseerd.Naam, Code = genormaliseerd.Code, Kleur = genormaliseerd.Kleur, GebruikerId = await huidigeGebruiker.IdAsync() };
         db.Klanten.Add(klant);
         if (await OpslaanAsync(db) is { } fout)
             return Resultaat<int>.Mislukt([fout]);
