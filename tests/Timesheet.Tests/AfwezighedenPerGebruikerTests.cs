@@ -149,6 +149,20 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
     }
 
     [Fact]
+    public async Task Met_het_id_van_een_opleiding_van_A_krijgt_B_alleen_zijn_eigen_actieve_klanten_te_kiezen()
+    {
+        var klantenA = new KlantDienst(_db, _klok, _a);
+        var acme = (await klantenA.AanmakenAsync(new KlantInvoer("Acme", "AC", "#1f77b4"))).Waarde;
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Opleiding, Dinsdag) with { KlantId = acme }));
+        Assert.True((await klantenA.ArchiverenAsync(acme, true)).Geslaagd);
+        var opleidingA = Assert.Single(await _afwezighedenA.VanJaarAsync(2026)).Id;
+        var beta = (await new KlantDienst(_db, _klok, _b).AanmakenAsync(new KlantInvoer("Beta", "BE", "#ff7f0e"))).Waarde;
+
+        Assert.Equal([acme], (await _afwezighedenA.KiesbareKlantenAsync(opleidingA)).Select(k => k.Id));
+        Assert.Equal([beta], (await _afwezighedenB.KiesbareKlantenAsync(opleidingA)).Select(k => k.Id));
+    }
+
+    [Fact]
     public async Task B_kan_zijn_afwezigheid_verplaatsen_naar_een_dag_waarop_A_afwezig_is()
     {
         await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));

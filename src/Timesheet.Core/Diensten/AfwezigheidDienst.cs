@@ -219,10 +219,14 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     public async Task<IReadOnlyList<KlantKeuze>> KiesbareKlantenAsync(int? afwezigheidId = null)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
+        var gebruikerId = await huidigeGebruiker.IdAsync();
         var huidigeKlantId = afwezigheidId is null
             ? null
-            : await db.Afwezigheden.Where(a => a.Id == afwezigheidId).Select(a => a.KlantId).SingleOrDefaultAsync();
-        return await KiesbareKlanten(db, await huidigeGebruiker.IdAsync(), huidigeKlantId)
+            : await db.Afwezigheden
+                .Where(a => a.Id == afwezigheidId && a.GebruikerId == gebruikerId)
+                .Select(a => a.KlantId)
+                .SingleOrDefaultAsync();
+        return await KiesbareKlanten(db, gebruikerId, huidigeKlantId)
             .OrderBy(k => k.Code)
             .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam, k.Gearchiveerd))
             .ToListAsync();
