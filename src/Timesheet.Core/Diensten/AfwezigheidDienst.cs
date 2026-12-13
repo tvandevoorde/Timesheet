@@ -188,17 +188,18 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     /// De klant van een afwezigheid (plan.md §5.2): alleen bij een opleiding, en dan een bestaande, niet-gearchiveerde klant.
     /// Een bestaande afwezigheid mag haar klant behouden ook als die intussen gearchiveerd is (zoals een registratie op een gearchiveerd project).
     /// </summary>
-    private static async Task<List<string>> KlantFoutenAsync(TimesheetDbContext db, AfwezigheidSoort soort, int? klantId, int? bestaandeKlantId)
+    private async Task<List<string>> KlantFoutenAsync(TimesheetDbContext db, AfwezigheidSoort soort, int? klantId, int? bestaandeKlantId)
     {
         if (klantId is not { } id)
             return [];
         if (!AfwezigheidRegels.KlantToegestaan(soort))
             return [$"Een klant kan alleen bij een opleiding aangeduid worden, niet bij {Afwezigheidsweergave.Naam(soort).ToLowerInvariant()}."];
 
-        var klant = await db.Klanten.FindAsync(id);
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        var klant = await db.Klanten.SingleOrDefaultAsync(k => k.Id == id && k.GebruikerId == gebruikerId);
         if (klant is null)
             return ["Deze klant bestaat niet (meer)."];
-        if (!await KiesbareKlanten(db, bestaandeKlantId).AnyAsync(k => k.Id == id))
+        if (!await KiesbareKlanten(db, gebruikerId, bestaandeKlantId).AnyAsync(k => k.Id == id))
             return [$"De klant {klant.Naam} is gearchiveerd en kan niet gekozen worden voor een opleiding."];
         return [];
     }
@@ -213,15 +214,15 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         var huidigeKlantId = afwezigheidId is null
             ? null
             : await db.Afwezigheden.Where(a => a.Id == afwezigheidId).Select(a => a.KlantId).SingleOrDefaultAsync();
-        return await KiesbareKlanten(db, huidigeKlantId)
+        return await KiesbareKlanten(db, await huidigeGebruiker.IdAsync(), huidigeKlantId)
             .OrderBy(k => k.Code)
             .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam, k.Gearchiveerd))
             .ToListAsync();
     }
 
-    /// <summary>Eén regel voor de keuzelijst en de validatie: actief, of de huidige klant van de afwezigheid.</summary>
-    private static IQueryable<Klant> KiesbareKlanten(TimesheetDbContext db, int? huidigeKlantId) =>
-        db.Klanten.Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId);
+    /// <summary>Eén regel voor de keuzelijst en de validatie: een eigen klant, actief of de huidige klant van de afwezigheid.</summary>
+    private static IQueryable<Klant> KiesbareKlanten(TimesheetDbContext db, int gebruikerId, int? huidigeKlantId) =>
+        db.Klanten.Where(k => k.GebruikerId == gebruikerId && (!k.Gearchiveerd || k.Id == huidigeKlantId));
 
     /// <summary>Slaat op; een botsing op de unieke index (gelijktijdige wijziging) geeft false in plaats van een exception.</summary>
     private static async Task<bool> OpslaanAsync(TimesheetDbContext db)

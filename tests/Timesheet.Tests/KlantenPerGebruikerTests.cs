@@ -9,12 +9,18 @@ public sealed class KlantenPerGebruikerTests : IDisposable
     private readonly TestDatabank _db = new();
     private readonly KlantDienst _klantenA;
     private readonly KlantDienst _klantenB;
+    private readonly RegistratieDienst _registratiesB;
+    private readonly AfwezigheidDienst _afwezighedenB;
 
     public KlantenPerGebruikerTests()
     {
         var klok = VasteKlok.Op(2026, 2, 10);
-        _klantenA = new KlantDienst(_db, klok, VasteGebruiker.In(_db, "a@voorbeeld.be"));
-        _klantenB = new KlantDienst(_db, klok, VasteGebruiker.In(_db, "b@voorbeeld.be"));
+        var a = VasteGebruiker.In(_db, "a@voorbeeld.be");
+        var b = VasteGebruiker.In(_db, "b@voorbeeld.be");
+        _klantenA = new KlantDienst(_db, klok, a);
+        _klantenB = new KlantDienst(_db, klok, b);
+        _registratiesB = new RegistratieDienst(_db, b);
+        _afwezighedenB = new AfwezigheidDienst(_db, b);
     }
 
     public void Dispose() => _db.Dispose();
@@ -129,5 +135,34 @@ public sealed class KlantenPerGebruikerTests : IDisposable
         Assert.True((await _klantenA.VerwijderenAsync(acme)).Geslaagd);
         Assert.Empty(await _klantenA.LijstAsync(inclusiefGearchiveerd: true));
         Assert.False(Assert.Single(await _klantenB.LijstAsync()).Gearchiveerd);
+    }
+
+    [Fact]
+    public async Task Keuzelijsten_van_B_tonen_alleen_zijn_eigen_actieve_klanten_en_projecten()
+    {
+        var acme = await KlantAsync(_klantenA, "Acme", "AC");
+        await _klantenA.ProjectToevoegenAsync(acme, "Website");
+        var beta = await KlantAsync(_klantenB, "Beta", "BE");
+        var app = (await _klantenB.ProjectToevoegenAsync(beta, "App")).Waarde;
+        var oud = await KlantAsync(_klantenB, "Oud", "OU");
+        await _klantenB.ArchiverenAsync(oud, gearchiveerd: true);
+
+        Assert.Equal([new KlantKeuze(beta, "BE", "Beta")], await _registratiesB.KiesbareKlantenAsync());
+        Assert.Equal([new ProjectKeuze(app, "App")], await _registratiesB.KiesbareProjectenAsync(beta));
+        Assert.Empty(await _registratiesB.KiesbareProjectenAsync(acme));
+        Assert.Equal([new KlantKeuze(beta, "BE", "Beta")], await _afwezighedenB.KiesbareKlantenAsync());
+    }
+
+    [Fact]
+    public async Task B_kan_geen_opleiding_aanduiden_met_de_klant_van_A()
+    {
+        var acme = await KlantAsync(_klantenA, "Acme", "AC");
+        var maandag = new DateOnly(2026, 2, 9);
+
+        var resultaat = await _afwezighedenB.ToevoegenAsync(
+            new AfwezigheidInvoer(AfwezigheidSoort.Opleiding, maandag, maandag, KlantId: acme));
+
+        Assert.False(resultaat.Geslaagd);
+        Assert.Equal(["Deze klant bestaat niet (meer)."], resultaat.Fouten);
     }
 }

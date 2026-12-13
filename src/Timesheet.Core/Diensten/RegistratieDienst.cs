@@ -51,8 +51,9 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     {
         await using var db = await contextFactory.CreateDbContextAsync();
         var huidigeKlantId = await HuidigProjectVanAsync(db, registratieId) is { } project ? project.KlantId : (int?)null;
+        var gebruikerId = await huidigeGebruiker.IdAsync();
         return await db.Klanten
-            .Where(k => !k.Gearchiveerd || k.Id == huidigeKlantId)
+            .Where(k => k.GebruikerId == gebruikerId && (!k.Gearchiveerd || k.Id == huidigeKlantId))
             .OrderBy(k => k.Code)
             .Select(k => new KlantKeuze(k.Id, k.Code, k.Naam, k.Gearchiveerd))
             .ToListAsync();
@@ -63,8 +64,10 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
     {
         await using var db = await contextFactory.CreateDbContextAsync();
         var huidigProjectId = (await HuidigProjectVanAsync(db, registratieId))?.ProjectId;
+        var gebruikerId = await huidigeGebruiker.IdAsync();
         return await db.Projecten
-            .Where(p => p.KlantId == klantId && ((!p.Gearchiveerd && !p.Klant.Gearchiveerd) || p.Id == huidigProjectId))
+            .Where(p => p.KlantId == klantId && p.Klant.GebruikerId == gebruikerId
+                && ((!p.Gearchiveerd && !p.Klant.Gearchiveerd) || p.Id == huidigProjectId))
             .OrderBy(p => p.Naam)
             .Select(p => new ProjectKeuze(p.Id, p.Naam))
             .ToListAsync();
