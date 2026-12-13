@@ -4,3 +4,4 @@ deploy/** text eol=lf
 .github/** text eol=lf
 .githooks/** text eol=lf
 tests/gitleaks/** text eol=lf
+tests/publiceren/** text eol=lf

@@ -10,8 +10,9 @@ HEALTH_URL=http://127.0.0.1:5000/health
 BEWAREN=5
 
 release="${1:-}"
-if [[ ! "$release" =~ ^[0-9]{14}-[0-9a-f]{7,40}$ ]]; then
-    echo "Gebruik: timesheet-activeer <jjjjmmdduummss-commit>" >&2
+# <jjjjmmdduummss>-v<run-nummer>-<commit>; releases van vóór de versie hebben geen -v<run-nummer>.
+if [[ ! "$release" =~ ^[0-9]{14}(-v[0-9]+)?-[0-9a-f]{7,40}$ ]]; then
+    echo "Gebruik: timesheet-activeer <jjjjmmdduummss-v<run-nummer>-commit>" >&2
     exit 2
 fi
 doel="$RELEASES/$release"
