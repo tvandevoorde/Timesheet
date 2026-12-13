@@ -1,8 +1,18 @@
 # Timesheet
 
-Persoonlijke tijdsregistratie: per klant bijhouden hoeveel uren gepresteerd zijn tegenover hoeveel er te presteren waren, met afwezigheden en feestdagen.
+Tijdsregistratie voor meerdere **Gebruikers**, elk met een eigen timesheet: per klant bijhouden hoeveel uren gepresteerd zijn tegenover hoeveel er te presteren waren, met afwezigheden en feestdagen.
 
 ## Taal
+
+### Gebruikers en publicatie
+
+**Gebruiker**:
+De persoon die aanmeldt en een eigen, afgescheiden timesheet heeft (eigen **Klanten**, **Registraties**, **Afwezigheden**, **Feestdagen** en **Daghelftgrens**); herkend aan het e-mailadres, zonder onderscheid tussen hoofd- en kleine letters. Wordt aangemaakt bij de eerste aanmelding.
+_Vermijd_: Account, user, eigenaar (behalve voor de beheerder van de installatie)
+
+**Versie**:
+De aanduiding `v<run-nummer> (<korte sha>)` van een publicatie, bv. `v42 (a1b2c3d)`; lokaal `dev`. Staat onderaan de menubalk en in `/health`, en elke geslaagde publicatie krijgt de git-tag `v<run-nummer>`.
+_Vermijd_: Release, build, semantische versie
 
 ### Klanten en werk
 

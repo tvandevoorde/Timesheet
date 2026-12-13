@@ -1,23 +1,29 @@
 # Plan: Timesheet-applicatie
 
-Persoonlijke tijdsregistratie in .NET 11 (Blazor Web App, Interactive Server) met een SQLite-databank.
+Tijdsregistratie voor meerdere gebruikers, elk met een eigen timesheet, in .NET 11 (Blazor Web App, Interactive Server) met een SQLite-databank.
 Begrippen volgen [GLOSSARY.md](./GLOSSARY.md); gebruik in code, UI en gesprekken dezelfde termen.
 
 ## 1. Doel en scope
 
-Eén gebruiker houdt per **Klant** bij hoeveel uren gepresteerd zijn tegenover hoeveel er te presteren waren,
+Elke **Gebruiker** houdt per **Klant** bij hoeveel uren gepresteerd zijn tegenover hoeveel er te presteren waren,
 en ziet dat in één jaaroverzicht met per dag en per maand `gepresteerd/te presteren`.
 
-**In scope (v1)**
+**In scope**
 
 - Jaaroverzicht met 12 maandkolommen, per dag per klant `uu:mm/uu:mm`, afwezigheden en feestdagen, maandtotalen.
 - Registratiescherm: uren invoeren per klant, project, start, stop en omschrijving.
 - Afwezigheidsscherm: Ziekte, Verlof, Opleiding per hele dag of daghelft, ook als periode.
 - Instellingen: klanten (code, kleur, weekregelingen, projecten), feestdagen, algemene instellingen.
+- Meerdere gebruikers met eigen gegevens (v2): elke **Gebruiker** heeft een volledig gescheiden timesheet (klanten, projecten,
+  weekregelingen, registraties, afwezigheden, feestdagen, daghelftgrens). Wie mag aanmelden, staat in de lijst toegelaten e-mailadressen;
+  een gebruiker wordt aangemaakt bij de eerste aanmelding. Een id van iemand anders geeft hetzelfde als een onbestaand id.
+- **Versie** per publicatie (v2): `v<run-nummer> (<korte sha>)`, onderaan de menubalk en in `/health`; lokaal `dev`.
+- Gitleaks (v2): geen secrets, IP-adressen of persoonlijke e-mailadressen in de publieke repo (pre-commit hook en CI, zie `docs/gitleaks.md`).
 
 **Buiten scope (mogelijke uitbreidingen)**
 
-- Export (Excel/PDF), facturatie, uurtarieven, live timer, meerdere gebruikers met eigen gegevens.
+- Export (Excel/PDF), facturatie, uurtarieven, live timer.
+- Een beheerscherm voor gebruikers, rollen of rechten; gegevens delen tussen gebruikers (gedeelde klanten, gedeelde feestdagen, een team-overzicht).
 
 ## 2. Technische keuzes
 
@@ -28,11 +34,14 @@ en ziet dat in één jaaroverzicht met per dag en per maand `gepresteerd/te pres
 | Data | EF Core 11 met `Microsoft.EntityFrameworkCore.Sqlite`, code-first migraties |
 | Databankbestand | `Timesheet:DatabankPad`, standaard `%LOCALAPPDATA%\Timesheet\timesheet.db`; map wordt aangemaakt bij opstart |
 | Migraties | Automatisch toegepast bij opstart (`Database.Migrate()`) |
-| Gebruikers | Eén eigenaar, gedeelde gegevens. Aanmelden met Google; alleen de e-mailadressen in `Authenticatie:ToegelatenEmails` komen binnen. Login-cookie 30 dagen glijdend; sleutels in `Timesheet:SleutelMap` (standaard `keys` naast de databank). `/health` is publiek. |
+| Gebruikers | Meerdere gebruikers, elk met eigen gegevens. Aanmelden met Google; alleen de e-mailadressen in `Authenticatie:ToegelatenEmails` komen binnen (geen beheerscherm, geen rollen). Bij elke aanmelding wordt de **Gebruiker** met het genormaliseerde adres (getrimd, kleine letters) opgezocht of aangemaakt. Een adres uit de lijst halen blokkeert de aanmelding; de gebruiker en zijn gegevens blijven bewaard. De diensten in `Timesheet.Core` krijgen de huidige gebruiker (`IHuidigeGebruiker`) mee en lezen en schrijven alleen diens gegevens. De menubalk toont het aangemelde adres. Login-cookie 30 dagen glijdend; sleutels in `Timesheet:SleutelMap` (standaard `keys` naast de databank). `/health` is publiek. |
+| Bestaande gegevens | `Timesheet:EigenaarBestaandeGegevens` (een e-mailadres): bij de opstart, na de migratie, gaan alle rijen zonder eigenaar in één transactie naar die gebruiker (aangemaakt als hij nog niet bestaat). Zijn er zulke rijen en ontbreekt de instelling, dan start de app niet. Zonder rijen zonder eigenaar doet de stap niets en is de instelling niet nodig. |
 | Test-login | `Authenticatie:TestLogin` alleen in Development, voor de E2E-tests; in elke andere omgeving start de app niet. |
+| Versie | De workflow Publiceren zet de informational version op `v<run-nummer> (<korte sha>)`; zonder die waarde is de versie `dev`. Ze staat klein onderaan de menubalk en in `/health` (`{"status":"Healthy","versie":"…"}`). Na de publicatie controleert de workflow dat `/health` de nieuwe versie meldt en zet dan de tag `v<run-nummer>`. |
+| Gitleaks | `.gitleaks.toml` met de standaardregels plus IPv4-adressen en e-mailadressen buiten `voorbeeld.be`, `timesheet.test` en `users.noreply.github.com`. Draait als pre-commit hook (`.githooks`, via `core.hooksPath`), in CI bij elke push en als eerste stap van Publiceren. Zie `docs/gitleaks.md`. |
 | Hosting | Self-contained `linux-x64` achter Caddy (HTTPS) op Ubuntu; zie `deploy/README.md`. |
 | Taal/cultuur | UI in het Nederlands, cultuur `nl-BE`, datums `dd/MM/yyyy` |
-| Tests | xUnit |
+| Tests | xUnit; end-to-end met Playwright (`tests/Timesheet.E2E`) |
 | Tijdrekening | Intern alles in **hele minuten** (`int`); tonen als `uu:mm` (uren mogen > 24, bv. `152:30`) |
 
 ### Oplossingsstructuur
@@ -48,10 +57,12 @@ Timesheet/
 │   │   ├── Berekening/          # TePresterenBerekening, DagOverzicht, MaandTotaal
 │   │   ├── Feestdagen/          # BelgischeFeestdagen (generator)
 │   │   ├── Diensten/            # KlantDienst, RegistratieDienst, AfwezigheidDienst, ...
+│   │   ├── Gebruikers/          # IHuidigeGebruiker, GebruikerDienst, toewijzing van bestaande gegevens
 │   │   └── Data/                # TimesheetDbContext, configuraties, Migrations/
-│   └── Timesheet.Web/           # Blazor-app: pagina's, componenten, CSS
+│   └── Timesheet.Web/           # Blazor-app: pagina's, componenten, CSS, aanmelding, versie
 └── tests/
-    └── Timesheet.Tests/         # xUnit
+    ├── Timesheet.Tests/         # xUnit, op de diensten
+    └── Timesheet.E2E/           # xUnit + Playwright, op de echte app
 ```
 
 Aanmaken:
@@ -76,14 +87,20 @@ De Blazor-pagina's roepen enkel diensten aan en bevatten geen rekenregels.
 
 | Entiteit | Velden | Regels |
 |---|---|---|
-| **Klant** | `Id`, `Naam`, `Code` (max. 4 tekens), `Kleur` (hex, bv. `#1f77b4`), `Gearchiveerd` (bool) | `Code` en `Naam` uniek |
-| **Project** | `Id`, `KlantId`, `Naam`, `Gearchiveerd` | `(KlantId, Naam)` uniek |
-| **Weekregeling** | `Id`, `KlantId`, `GeldigVanaf` (`DateOnly`), `WeekMinuten` (int), `Werkdagen` (vlaggen ma–zo, standaard ma–vr) | `(KlantId, GeldigVanaf)` uniek; elke dag toegestaan |
-| **Registratie** | `Id`, `ProjectId`, `Datum` (`DateOnly`), `Start`, `Stop` (`TimeOnly`), `Omschrijving` | Klant volgt uit het project |
-| **Afwezigheid** | `Id`, `Datum`, `Soort` (`Ziekte`/`Verlof`/`Opleiding`), `Deel` (`HeleDag`/`Voormiddag`/`Namiddag`), `KlantId?` | `KlantId` enkel bij `Opleiding`; één rij per dag |
-| **Feestdag** | `Id`, `Datum` (uniek), `Naam` | |
-| **FeestdagJaar** | `Jaar` (PK) | Onthoudt voor welke jaren de Belgische feestdagen al gegenereerd zijn |
-| **Instellingen** | `Id` (altijd 1), `DaghelftGrens` (`TimeOnly`, standaard 12:00) | Eén rij |
+| **Gebruiker** | `Id`, `Email` (genormaliseerd: getrimd, kleine letters), `AangemaaktOp` | `Email` uniek |
+| **Klant** | `Id`, `GebruikerId`, `Naam`, `Code` (max. 4 tekens), `Kleur` (hex, bv. `#1f77b4`), `Gearchiveerd` (bool) | `(GebruikerId, Code)` en `(GebruikerId, Naam)` uniek |
+| **Project** | `Id`, `KlantId`, `Naam`, `Gearchiveerd` | `(KlantId, Naam)` uniek; gebruiker volgt uit de klant |
+| **Weekregeling** | `Id`, `KlantId`, `GeldigVanaf` (`DateOnly`), `WeekMinuten` (int), `Werkdagen` (vlaggen ma–zo, standaard ma–vr) | `(KlantId, GeldigVanaf)` uniek; elke dag toegestaan; gebruiker volgt uit de klant |
+| **Registratie** | `Id`, `ProjectId`, `Datum` (`DateOnly`), `Start`, `Stop` (`TimeOnly`), `Omschrijving` | Klant en gebruiker volgen uit het project |
+| **Afwezigheid** | `Id`, `GebruikerId`, `Datum`, `Soort` (`Ziekte`/`Verlof`/`Opleiding`), `Deel` (`HeleDag`/`Voormiddag`/`Namiddag`), `KlantId?` | `KlantId` enkel bij `Opleiding`, en dan een klant van dezelfde gebruiker; `(GebruikerId, Datum, Deel)` uniek. Eigen `GebruikerId` omdat de klant optioneel is |
+| **Feestdag** | `Id`, `GebruikerId`, `Datum`, `Naam` | `(GebruikerId, Datum)` uniek |
+| **FeestdagJaar** | `Id`, `GebruikerId`, `Jaar` | `(GebruikerId, Jaar)` uniek; onthoudt per gebruiker voor welke jaren de Belgische feestdagen al gegenereerd zijn |
+| **Instellingen** | `Id`, `GebruikerId`, `DaghelftGrens` (`TimeOnly`, standaard 12:00) | Eén rij per gebruiker (`GebruikerId` uniek), aangemaakt met 12:00 bij het eerste gebruik |
+
+- `GebruikerId` verwijst naar **Gebruiker** en is in de praktijk altijd ingevuld: nieuwe rijen krijgen de huidige gebruiker, en v1-rijen
+  krijgen bij de opstart een eigenaar via `Timesheet:EigenaarBestaandeGegevens` (zie sectie 2). In de databank is de kolom nullable,
+  zodat een v1-databank zonder verlies kan migreren.
+- Uniciteit geldt per gebruiker: twee gebruikers mogen dezelfde klantcode, klantnaam of feestdagdatum hebben.
 
 - Klanten en projecten worden nooit verwijderd zodra er registraties (of weekregelingen/afwezigheden) aan hangen; ze worden **gearchiveerd**.
   Een klant zonder enige verwijzing mag wel verwijderd worden.
@@ -142,6 +159,8 @@ Het dagtotaal op het registratiescherm toont alle klanten met iets te presteren 
 ## 5. Validatieregels
 
 Validatie zit in de diensten in `Timesheet.Core` en geeft een lijst van Nederlandstalige foutmeldingen terug; de UI toont die bij het formulier.
+Elke controle kijkt alleen naar de gegevens van de huidige gebruiker: de registraties, afwezigheden, klanten, feestdagen en daghelftgrens
+van een collega spelen nooit mee.
 
 ### 5.1 Registratie
 
@@ -150,7 +169,7 @@ Validatie zit in de diensten in `Timesheet.Core` en geeft een lijst van Nederlan
 - Bij een **nieuwe** registratie zijn klant en project niet gearchiveerd (een bestaande registratie op een gearchiveerd project blijft aanpasbaar).
 - Start en stop zijn veelvouden van 5 minuten (tijdkiezer met `step="300"`, plus validatie server-side; er wordt nooit stil afgerond).
 - `Start < Stop` op dezelfde dag (niet over middernacht).
-- Geen overlap met een andere registratie op dezelfde dag, **ongeacht de klant**:
+- Geen overlap met een andere eigen registratie op dezelfde dag, **ongeacht de klant**:
   overlap als `nieuw.Start < ander.Stop && ander.Start < nieuw.Stop` (aansluitend 10:00–12:00 en 12:00–13:00 mag).
 - Afwezigheden op die dag (grens = `Instellingen.DaghelftGrens`, standaard 12:00):
   - hele dag, of VM én NM → registratie geweigerd;
@@ -198,15 +217,18 @@ Klasse `BelgischeFeestdagen.VoorJaar(int jaar)` geeft de 10 wettelijke feestdage
 
 Paaszondag via het Meeus/Jones/Butcher-algoritme (gregoriaanse kalender).
 
-**Generatie:** de eerste keer dat een jaar gebruikt wordt (jaaroverzicht, afwezigheden, registratie of feestdagenscherm),
-en het jaar staat nog niet in `FeestdagJaar`, worden de feestdagen aangemaakt en het jaar opgeslagen.
-Daarna beheert de gebruiker ze zelf: aanpassen, verwijderen, toevoegen (vervangdagen, brugdagen).
+**Generatie:** de eerste keer dat een gebruiker een jaar gebruikt (jaaroverzicht, afwezigheden, registratie of feestdagenscherm),
+en dat jaar staat voor die gebruiker nog niet in `FeestdagJaar`, worden zijn feestdagen aangemaakt en het jaar opgeslagen,
+ook als een collega dat jaar al gebruikt heeft.
+Daarna beheert de gebruiker ze zelf: aanpassen, verwijderen, toevoegen (vervangdagen, brugdagen), alleen in zijn eigen lijst.
 Een verwijderde feestdag komt dus niet terug. Het feestdagenscherm heeft ook een knop
-"Belgische feestdagen opnieuw toevoegen" die ontbrekende wettelijke feestdagen van dat jaar terugzet.
+"Belgische feestdagen opnieuw toevoegen" die ontbrekende wettelijke feestdagen van dat jaar in de eigen lijst terugzet.
 
 ## 7. Schermen
 
-Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezigheden**, **Instellingen** (Klanten, Feestdagen, Algemeen).
+Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezigheden**, **Instellingen** (Klanten, Feestdagen, Algemeen),
+het e-mailadres van de aangemelde gebruiker met **Afmelden**, en onderaan klein de **Versie** (ook als je niet aangemeld bent).
+Elk scherm toont alleen de gegevens van de aangemelde gebruiker; een adres met het id van iemand anders z'n klant toont "Klant niet gevonden".
 
 ### 7.1 Jaaroverzicht — `/` en `/jaar/{jaar}`
 
@@ -223,7 +245,7 @@ Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezig
 - Onderaan elke maandkolom: per klant `CODE gepresteerd/te presteren` voor die maand, bv. `AC 152:00/160:00`.
 - Klik op een dag → `/registraties/{yyyy-MM-dd}`.
 - Data: één dienstaanroep `JaaroverzichtDienst.Bereken(jaar)` die alle registraties, afwezigheden, feestdagen en weekregelingen van het jaar
-  in een paar queries laadt en in het geheugen het `DagOverzicht` per dag en het `MaandTotaal` per maand berekent.
+  van de huidige gebruiker in een paar queries laadt en in het geheugen het `DagOverzicht` per dag en het `MaandTotaal` per maand berekent.
 
 ### 7.2 Registraties — `/registraties/{datum?}`
 
@@ -255,7 +277,8 @@ Navigatie: een vaste menubalk met **Jaaroverzicht**, **Registraties**, **Afwezig
 
 Eén testniveau: de publieke diensten van `Timesheet.Core`, tegen een echte SQLite in-memory databank (`Data Source=:memory:`).
 Er zijn geen aparte unit tests op interne klassen; `TePresterenBerekening` en `BelgischeFeestdagen` worden via de diensten meegetest
-(bv. via het jaaroverzicht of de lijst van feestdagen). De UI wordt manueel getest.
+(bv. via het jaaroverzicht of de lijst van feestdagen). Elke testklasse heeft een vaste huidige gebruiker (`VasteGebruiker`, naar het voorbeeld van `VasteKlok`).
+Daarnaast doorlopen de E2E-tests (`tests/Timesheet.E2E`, Playwright) de belangrijkste schermen in de echte app.
 De gevallen hieronder zijn scenario's op dat niveau.
 
 - **BelgischeFeestdagen**: Pasen voor bekende jaren (2024: 31/3, 2025: 20/4, 2026: 5/4, 2027: 28/3); alle 10 feestdagen voor 2026.
@@ -271,6 +294,10 @@ De gevallen hieronder zijn scenario's op dat niveau.
 - **Afwezigheidsvalidatie**: periode slaat weekend/feestdag over, losse dag op weekend geweigerd, hele dag + halve dag conflict,
   twee keer VM geweigerd, VM + NM toegestaan, klant bij Ziekte geweigerd, conflict met bestaande registraties.
 - **Persistentie**: unieke codes/namen en archiveren (geen nieuwe registratie op gearchiveerd project, verwijderen geweigerd bij verwijzingen).
+- **Gebruikers** (twee gebruikers A en B): B ziet en wijzigt niets van A (een id van A geeft dezelfde fout als een onbestaand id),
+  mag dezelfde klantcode en -naam gebruiken, wordt niet geblokkeerd door A's registraties of afwezigheden, en A's brugdag of daghelftgrens
+  verandert niets voor B; het jaaroverzicht van B bevat niets van A. Toewijzing van bestaande gegevens bij de opstart.
+  In de E2E-tests melden A en B aan in aparte browsersessies: B ziet een lege klantenlijst, een leeg jaaroverzicht en niets op de detail-URL van A's klant.
 
 ## 9. Uitvoeringsstappen
 
