@@ -1,12 +1,55 @@
 #!/usr/bin/env bash
 # Eenmalige (en herhaalbare) inrichting van de Ubuntu-server voor Timesheet. Uitvoeren als root, vanuit de map deploy:
 #   DEPLOY_DOMEIN='timesheet.voorbeeld.be' DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh
+# Het domein wordt bij de eerste run bewaard in /etc/timesheet/domein; later mag DEPLOY_DOMEIN wegblijven.
+# Een ander domein dan het bewaarde vraagt bovendien DEPLOY_DOMEIN_WIJZIGEN=ja.
 # Zie deploy/README.md voor de volledige stappen.
 set -euo pipefail
 
 MAP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_SLEUTEL="${DEPLOY_SLEUTEL:-}"
-DEPLOY_DOMEIN="${DEPLOY_DOMEIN:-}"
+DOMEIN_BESTAND=/etc/timesheet/domein
+
+# Kleine letters, cijfers, koppeltekens en punten, zonder schema; de TLD is letters of punycode (xn--…).
+# Daardoor kan het domein niets breken in de sed-vervanging (geen /, & of \).
+geldig_domein() {
+    [[ "$1" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,}|xn--[a-z0-9-]*[a-z0-9])$ ]]
+}
+
+# Zet DOMEIN uit DEPLOY_DOMEIN of het bewaarde domein (bestand $1). Weigert een afwijkend domein zonder
+# DEPLOY_DOMEIN_WIJZIGEN=ja, zodat een herhaalde run de site niet stilletjes naar een ander domein zet.
+kies_domein() {
+    local bewaard="" gevraagd="${DEPLOY_DOMEIN:-}"
+    [[ -f "$1" ]] && bewaard="$(<"$1")"
+    if [[ -z "$gevraagd" ]]; then
+        gevraagd="$bewaard"
+    elif [[ -n "$bewaard" && "$gevraagd" != "$bewaard" && "${DEPLOY_DOMEIN_WIJZIGEN:-}" != ja ]]; then
+        echo "Deze server draait al voor '$bewaard' (zie $1), niet voor '$gevraagd'." >&2
+        echo "Laat DEPLOY_DOMEIN weg om het bewaarde domein te houden, of zet DEPLOY_DOMEIN_WIJZIGEN=ja om echt te wisselen." >&2
+        return 1
+    fi
+    if ! geldig_domein "$gevraagd"; then
+        echo "Geef het domein mee (kleine letters, zonder https://): DEPLOY_DOMEIN='timesheet.voorbeeld.be' bash server-setup.sh" >&2
+        return 1
+    fi
+    DOMEIN="$gevraagd"
+}
+
+# Rendert sjabloon $1 met domein $3 naar een tijdelijk bestand naast $2, valideert dat met Caddy en zet het
+# pas dan op zijn plaats. Ontbreekt het sjabloon of is het resultaat ongeldig, dan blijft $2 ongewijzigd.
+installeer_caddyfile() {
+    local tijdelijk
+    tijdelijk="$(mktemp "$2.XXXXXX")"
+    if sed "s/<domein>/$3/g" "$1" > "$tijdelijk" \
+        && caddy validate --config "$tijdelijk" --adapter caddyfile \
+        && chmod 0644 "$tijdelijk" \
+        && mv -f "$tijdelijk" "$2"; then
+        return 0
+    fi
+    rm -f "$tijdelijk"
+    echo "Caddyfile niet geïnstalleerd; $2 is ongewijzigd." >&2
+    return 1
+}
 
 if [[ $EUID -ne 0 ]]; then
     echo "Voer dit script uit als root." >&2
@@ -16,10 +59,7 @@ if [[ ! "$DEPLOY_SLEUTEL" =~ ^ssh-(ed25519|rsa)\  ]]; then
     echo "Geef de publieke deploy-sleutel mee: DEPLOY_SLEUTEL='ssh-ed25519 AAAA…' bash server-setup.sh" >&2
     exit 1
 fi
-if [[ ! "$DEPLOY_DOMEIN" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; then
-    echo "Geef het domein mee (kleine letters, zonder https://): DEPLOY_DOMEIN='timesheet.voorbeeld.be' bash server-setup.sh" >&2
-    exit 1
-fi
+kies_domein "$DOMEIN_BESTAND" || exit 1
 
 stap() { echo; echo "==> $*"; }
 
@@ -42,9 +82,11 @@ if [[ ! -f /usr/share/keyrings/caddy-stable-archive-keyring.gpg ]]; then
 fi
 apt-get install -y caddy
 # De Caddyfile in de repo is een sjabloon; het domein is hierboven gecontroleerd, dus veilig voor sed.
-sed "s/<domein>/$DEPLOY_DOMEIN/g" "$MAP/Caddyfile" > /etc/caddy/Caddyfile
-chmod 0644 /etc/caddy/Caddyfile
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+installeer_caddyfile "$MAP/Caddyfile" /etc/caddy/Caddyfile "$DOMEIN"
+install -d -m 0750 -o root -g root /etc/timesheet
+printf '%s\n' "$DOMEIN" > "$DOMEIN_BESTAND"
+chmod 0644 "$DOMEIN_BESTAND"
+echo "Domein: $DOMEIN (bewaard in $DOMEIN_BESTAND)"
 systemctl enable caddy
 systemctl reload-or-restart caddy
 

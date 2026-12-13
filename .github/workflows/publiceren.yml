@@ -57,6 +57,21 @@ jobs:
       name: productie
       url: https://${{ vars.DEPLOY_DOMAIN }}
     steps:
+      - name: Omgevingsvariabelen controleren
+        env:
+          DEPLOY_DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+        run: |
+          ontbreekt=0
+          for naam in DEPLOY_DOMAIN DEPLOY_HOST DEPLOY_USER; do
+            if [ -z "${!naam}" ]; then
+              echo "::error::De variabele $naam is leeg. Stel ze in onder Settings → Environments → productie → Environment variables (zie deploy/README.md)."
+              ontbreekt=1
+            fi
+          done
+          exit "$ontbreekt"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4

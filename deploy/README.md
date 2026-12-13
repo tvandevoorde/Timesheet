@@ -55,13 +55,21 @@ scp -r deploy root@<server-ip>:/root/timesheet-deploy
 ssh root@<server-ip> "DEPLOY_DOMEIN='<domein>' DEPLOY_SLEUTEL='$(Get-Content $HOME\.ssh\timesheet-deploy.pub)' bash /root/timesheet-deploy/server-setup.sh"
 ```
 
-`server-setup.sh` weigert te starten zonder `DEPLOY_DOMEIN` of `DEPLOY_SLEUTEL`. Het is herhaalbaar en:
+`server-setup.sh` weigert te starten zonder `DEPLOY_SLEUTEL`, en bij de eerste run zonder `DEPLOY_DOMEIN`. Het domein
+is alleen kleine letters, cijfers, koppeltekens en punten, zonder `https://` of `/` (een punycode-TLD als `xn--…` mag).
+
+Het script bewaart het domein in `/etc/timesheet/domein`. Bij een volgende run mag `DEPLOY_DOMEIN` wegblijven; dan
+gebruikt het het bewaarde domein. Een **ander** domein dan het bewaarde weigert het, tenzij je ook
+`DEPLOY_DOMEIN_WIJZIGEN=ja` meegeeft, zodat een herhaalde run de site niet per ongeluk naar een ander domein zet.
+
+Het script is herhaalbaar en:
 
 - installeert Caddy (officiële apt-bron), ICU (voor nl-BE), sqlite3, ufw en unattended-upgrades;
 - maakt de servicegebruiker `timesheet` en de gebruiker `deploy` (alleen sleutel, `restrict`), die via sudo enkel
   `/usr/local/bin/timesheet-activeer` mag uitvoeren;
 - installeert de service en de dagelijkse back-up;
-- schrijft `/etc/caddy/Caddyfile` uit het sjabloon `deploy/Caddyfile`, met `DEPLOY_DOMEIN` ingevuld;
+- schrijft `/etc/caddy/Caddyfile` uit het sjabloon `deploy/Caddyfile`, met het domein ingevuld: eerst naar een
+  tijdelijk bestand dat `caddy validate` moet doorstaan, pas dan over de live config;
 - zet de firewall op SSH, 80 en 443;
 - zet wachtwoordlogin via SSH uit, **alleen** als root al een SSH-sleutel heeft (anders sluit je jezelf buiten);
 - toont op het einde de regel voor het GitHub-secret `DEPLOY_KNOWN_HOSTS`.
@@ -87,6 +95,8 @@ In de repo: **Settings → Environments → New environment** `productie`.
   - `DEPLOY_USER`: `deploy`
   - `DEPLOY_DOMAIN`: `<domein>` (zonder `https://`; de workflow gebruikt het voor de link naar de omgeving en de
     controle van `/health`)
+
+  De workflow stopt meteen, vóór er iets geüpload wordt, als een van deze drie variabelen leeg is.
 
 ## Publiceren
 
