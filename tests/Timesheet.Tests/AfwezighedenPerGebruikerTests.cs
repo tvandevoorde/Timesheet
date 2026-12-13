@@ -84,6 +84,27 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
     }
 
     [Fact]
+    public async Task Een_nieuwe_feestdag_van_B_waarschuwt_niet_voor_de_afwezigheden_en_registraties_van_A()
+    {
+        var registratieA = await RegistratieAsync(new KlantDienst(_db, _klok, _a), Dinsdag);
+        Assert.True((await new RegistratieDienst(_db, _a).ToevoegenAsync(registratieA with { Start = new TimeOnly(13, 0), Stop = new TimeOnly(17, 0) })).Geslaagd);
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag) with { Deel = AfwezigheidDeel.Voormiddag }));
+
+        var feestdagenB = new FeestdagDienst(_db, _b);
+
+        var vanB = await feestdagenB.ToevoegenAsync(Dinsdag, "Brugdag");
+        await feestdagenB.VerwijderenAsync(vanB.Waarde);
+        var verplaatstB = await feestdagenB.AanpassenAsync((await feestdagenB.ToevoegenAsync(Woensdag, "Brugdag")).Waarde, Dinsdag, "Brugdag");
+        var vanA = await new FeestdagDienst(_db, _a).ToevoegenAsync(Dinsdag, "Brugdag");
+
+        Assert.True(vanB.Geslaagd, string.Join("; ", vanB.Fouten));
+        Assert.Empty(vanB.Waarschuwingen);
+        Assert.True(verplaatstB.Geslaagd, string.Join("; ", verplaatstB.Fouten));
+        Assert.Empty(verplaatstB.Waarschuwingen);
+        Assert.Equal(2, vanA.Waarschuwingen.Count);
+    }
+
+    [Fact]
     public async Task B_kan_zijn_afwezigheid_verplaatsen_naar_een_dag_waarop_A_afwezig_is()
     {
         await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));

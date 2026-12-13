@@ -36,21 +36,21 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
         db.Feestdagen.Add(feestdag);
         if (!await OpslaanAsync(db))
             return Resultaat<int>.Mislukt([FeestdagNietOpgeslagen]);
-        return Resultaat<int>.Ok(feestdag.Id, await WaarschuwingenAsync(db, datum));
+        return Resultaat<int>.Ok(feestdag.Id, await WaarschuwingenAsync(db, feestdag.GebruikerId!.Value, datum));
     }
 
     /// <summary>
-    /// Wat er op de dag van een nieuwe feestdag al staat (plan.md §5.3): registraties en afwezigheden blijven bestaan,
-    /// maar de te presteren uren worden 0.
+    /// Wat er op de dag van een nieuwe feestdag al staat bij deze gebruiker (plan.md §5.3): registraties en afwezigheden
+    /// blijven bestaan, maar de te presteren uren worden 0.
     /// </summary>
-    private static async Task<List<string>> WaarschuwingenAsync(TimesheetDbContext db, DateOnly datum)
+    private static async Task<List<string>> WaarschuwingenAsync(TimesheetDbContext db, int gebruikerId, DateOnly datum)
     {
         var waarschuwingen = new List<string>();
-        if ((await DagInhoud.RegistratiesAsync(db, [datum])).GetValueOrDefault(datum) is { } registraties)
+        if ((await DagInhoud.RegistratiesAsync(db, [datum], gebruikerId: gebruikerId)).GetValueOrDefault(datum) is { } registraties)
             waarschuwingen.Add(
                 $"Op {Tijdsweergave.Datum(datum)} staan al registraties: {string.Join("; ", registraties)}. " +
                 "Die blijven bestaan en tellen mee als gepresteerde uren; er zijn die dag geen te presteren uren meer.");
-        if ((await DagInhoud.AfwezighedenAsync(db, [datum])).TryGetValue(datum, out var afwezigheden))
+        if ((await DagInhoud.AfwezighedenAsync(db, [datum], gebruikerId: gebruikerId)).TryGetValue(datum, out var afwezigheden))
             waarschuwingen.Add(
                 $"Op {Tijdsweergave.Datum(datum)} staat al een afwezigheid ({string.Join("; ", afwezigheden.Select(Afwezigheidsweergave.Naam))}). " +
                 "Die blijft bestaan; verwijder ze op het afwezigheidsscherm als ze niet meer nodig is.");
@@ -74,7 +74,7 @@ public class FeestdagDienst(IDbContextFactory<TimesheetDbContext> contextFactory
         feestdag.Naam = naam;
         if (!await OpslaanAsync(db))
             return Resultaat.Mislukt([FeestdagNietOpgeslagen]);
-        return verplaatst ? Resultaat.Ok(await WaarschuwingenAsync(db, datum)) : Resultaat.Ok();
+        return verplaatst ? Resultaat.Ok(await WaarschuwingenAsync(db, feestdag.GebruikerId!.Value, datum)) : Resultaat.Ok();
     }
 
     public async Task<Resultaat> VerwijderenAsync(int id)
