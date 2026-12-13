@@ -261,18 +261,21 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
         $"Op {Tijdsweergave.DagEnDatum(dag.Datum)} kan geen afwezigheid ingevoerd worden: " +
         (dag.IsWeekend ? "het is weekend." : $"het is een feestdag ({dag.FeestdagNaam}).");
 
-    /// <summary>De afwezigheden van een jaar, gesorteerd op datum; genereert de feestdagen van het jaar bij het eerste gebruik.</summary>
+    /// <summary>
+    /// De eigen afwezigheden van een jaar, gesorteerd op datum; genereert de feestdagen van het jaar bij het eerste gebruik.
+    /// </summary>
     public async Task<IReadOnlyList<AfwezigheidItem>> VanJaarAsync(int jaar)
     {
         if (!Kalenderjaar.IsGeldig(jaar))
             return [];
         var van = Kalenderjaar.EersteDag(jaar);
         var tot = Kalenderjaar.LaatsteDag(jaar);
-        await FeestdagGeneratie.InPeriodeAsync(contextFactory, await huidigeGebruiker.IdAsync(), van, tot);
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        await FeestdagGeneratie.InPeriodeAsync(contextFactory, gebruikerId, van, tot);
 
         await using var db = await contextFactory.CreateDbContextAsync();
         return await db.Afwezigheden
-            .Where(a => a.Datum >= van && a.Datum <= tot)
+            .Where(a => a.GebruikerId == gebruikerId && a.Datum >= van && a.Datum <= tot)
             .OrderBy(a => a.Datum).ThenBy(a => a.Deel)
             .Select(a => new AfwezigheidItem(a.Id, a.Datum, a.Soort, a.Deel, a.KlantId, a.Klant != null ? a.Klant.Code : null))
             .ToListAsync();
