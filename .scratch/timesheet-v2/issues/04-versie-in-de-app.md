@@ -1,7 +1,7 @@
 # 04: Versie in de app en in /health
 
 **Status:** ready-for-agent
-**Closed:** 2026-12-13
+Closed: 2026-12-13
 **Category:** enhancement
 **Blocked by:** None (can start immediately)
 
@@ -22,3 +22,5 @@ Spec: [../spec.md](../spec.md) (Versienummer)
 ## Comments
 
 Gebouwd op branch ticket-04. Versie via `AppVersie` (informational version, standaard `dev`; `Timesheet:Versie` gaat voor, gebruikt door `AppMetVersieFixture`). `/health` geeft `{"status":"Healthy","versie":"..."}` met ongewijzigde statuscode. De workflow geeft `-p:InformationalVersion` mee.
+
+- 2026-12-13: gesloten; alle criteria gebouwd en getest (`VersieE2ETests`/`AppMetVersieFixture`, workflow Publiceren).

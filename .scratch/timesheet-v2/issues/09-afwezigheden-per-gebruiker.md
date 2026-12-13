@@ -1,7 +1,7 @@
 # 09: Afwezigheden per gebruiker
 
 **Status:** ready-for-agent
-**Closed:** 2026-12-13
+Closed: 2026-12-13
 **Category:** enhancement
 **Blocked by:** 07
 

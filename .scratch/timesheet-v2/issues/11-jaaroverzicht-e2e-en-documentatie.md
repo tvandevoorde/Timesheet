@@ -1,7 +1,7 @@
 # 11: Jaaroverzicht per gebruiker, E2E-scheiding en documentatie
 
 **Status:** ready-for-agent
-**Closed:** 2026-12-13
+Closed: 2026-12-13
 **Category:** enhancement
 **Blocked by:** 08, 09, 10
 
