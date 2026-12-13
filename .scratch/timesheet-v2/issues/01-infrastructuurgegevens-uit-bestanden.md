@@ -1,6 +1,7 @@
 # 01: Infrastructuurgegevens uit de bestanden
 
 **Status:** ready-for-agent
+Closed: 2026-12-13
 **Category:** enhancement
 **Blocked by:** None (can start immediately)
 
@@ -24,3 +25,4 @@ Spec: [../spec.md](../spec.md) (Opkuis van de bestanden)
 - Geverifieerd: `bash -n` op `server-setup.sh`, de domeincontrole en de `sed`-vervanging los getest, YAML-parse van de workflow, `dotnet build` en `dotnet test tests/Timesheet.Tests` groen, `git grep` op de oude waarden leeg (ook in `.scratch/`).
 - Bij een volgende publicatie: eerst de omgevingsvariabele `DEPLOY_DOMAIN` in de environment `productie` aanmaken, anders faalt de HTTPS-controle.
 - Review-fixes: `server-setup.sh` bewaart het domein in `/etc/timesheet/domein`; een volgende run zonder `DEPLOY_DOMEIN` gebruikt dat, een afwijkend domein wordt geweigerd tenzij `DEPLOY_DOMEIN_WIJZIGEN=ja`. De Caddyfile wordt naar een tijdelijk bestand gerenderd, met `caddy validate` gecontroleerd en pas dan over `/etc/caddy/Caddyfile` gezet (ontbrekend of ongeldig sjabloon laat de live config staan). De domeinregex laat een punycode-TLD (`xn--…`) toe, nog steeds zonder `/`, `&` of `\`. De workflow Publiceren stopt als eerste stap met een `::error::` als `DEPLOY_DOMAIN`, `DEPLOY_HOST` of `DEPLOY_USER` leeg is. README bijgewerkt. Geverifieerd met Git Bash in een tijdelijke map: de functies `kies_domein` en `installeer_caddyfile` uit het script (met een `caddy`-stub) over 22 gevallen, het echte sjabloon gerenderd, `bash -n`, de controlestap van de workflow los gedraaid en de YAML geparsed.
+- Gesloten: alle acceptatiecriteria gehaald, code-review (Standards, Spec, Adversarial) verwerkt op branch `timesheet-v2`. Er is bewust geen geautomatiseerde test voor `server-setup.sh` (plan.md §8 kent geen deploy-tests).
