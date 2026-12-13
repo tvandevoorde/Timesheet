@@ -31,3 +31,12 @@ Spec: [../spec.md](../spec.md) (Preventie met gitleaks)
 - Controle werkmap: 0 vondsten (ook `.scratch/` en de E2E-/unit-tests). Testcommit met een verzonnen adres op een niet-toegelaten domein: door de hook geweigerd.
 - Controle geschiedenis (alle refs, `--redact`): `ipv4-adres` 15 vondsten (in 3 commits, allemaal `deploy/README.md`), `e-mailadres` 0, standaardregels 0. Het persoonlijke adres staat alleen in de auteur-/committer-gegevens, die gitleaks niet scant (ticket 03). Domein en beheerdersnaam vallen onder geen enkele regel; die moet ticket 03 apart zoeken.
 - Let op: zolang de geschiedenis niet herschreven is (ticket 03), faalt de Gitleaks-workflow, en dus ook Publiceren.
+
+2026-12-13, review-fixes (agent):
+
+- Regeltests: `tests/gitleaks/` (15 verzonnen gevallen, verwacht aantal per regel in `verwacht.txt`), via `gitleaks stdin` in `controleer.sh`; CI-stap "Eigen regels testen". De gewone scans slaan `tests/gitleaks/gevallen/*.txt` over met een padallowlist; de stdin-stap test ze zonder pad. Eerst rood op 4 gevallen (adressen na `;`, spatie, nieuwe regel, opeenvolgend), daarna groen.
+- IPv4-regel: zero-width grenzen (`\b`, of een meegenomen letter/`_`), geen verbruikte scheidingstekens. Versiereeksen (5+ groepen) via een allowlist op de match, niet in de regel.
+- Auteur/committer: de hook weigert een adres buiten de toegelaten domeinen (`git var`, dus `user.email` en `GIT_AUTHOR_EMAIL`/`GIT_COMMITTER_EMAIL`); CI controleert alle commits en toont alleen aantal en hashes. Gedeelde lijst: `.githooks/toegelaten-adressen.sh`. `noreply@github.com` (committer van merges via de website) is toegelaten, ook in `.gitleaks.toml`.
+- CI: `--ignore-gitleaks-allow` (ook in Publiceren, via de herbruikbare workflow), faalt bij een `.gitleaksignore` en bij bestanden onder `src|tests/*/bin|obj` in de index of de geschiedenis. De padallowlist voor bin/obj blijft voor `gitleaks dir .` na een build.
+- `docs/gitleaks.md`: installatie vastgepind op 8.30.1; de versie staat op één plek (`GITLEAKS_VERSIE` in de workflow), de hook waarschuwt bij een afwijkende lokale versie.
+- Verwacht tot ticket 03 klaar is: de Gitleaks-workflow (en dus Publiceren) faalt op twee punten: de geschiedenis-scan (`ipv4-adres` 15 vondsten in 3 commits, allemaal `deploy/README.md`, zelfde aantal als hierboven) en de adrescontrole (alle commits tot nu toe hebben een auteur-/committer-adres buiten de toegelaten domeinen). Werkmap: 0 vondsten.
