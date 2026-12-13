@@ -77,6 +77,36 @@ geval onbereikbaar 1 "verwacht v42 (a1b2c3d), gevonden geen antwoord (curl: (22)
 geval zonder-versie 1 "verwacht v42 (a1b2c3d), gevonden geen versie in het antwoord: Healthy" "v42 (a1b2c3d)" \
   'Healthy'
 
+# De naam van de release-map: timesheet-activeer moet hem aanvaarden. De release
+# bestaat hier niet, dus een aanvaarde naam eindigt op "bestaat niet", een
+# geweigerde op het gebruik.
+activeer="$root/deploy/timesheet-activeer.sh"
+releasenaam() {
+  local naam="$1" aanvaard="$2" uitvoer verwacht
+  uitvoer="$(bash "$activeer" "$naam" 2>&1)"
+  if [[ "$aanvaard" == ja ]]; then verwacht="bestaat niet"; else verwacht="Gebruik:"; fi
+  if [[ "$uitvoer" == *"$verwacht"* ]]; then
+    echo "ok   release $naam ($aanvaard)"
+  else
+    echo "FOUT release $naam: verwacht \"$verwacht\", kreeg: $uitvoer"
+    fouten=$((fouten + 1))
+  fi
+}
+
+# Zoals de workflow hem maakt: tijd, versie, sha.
+nieuw="$(GITHUB_RUN_NUMBER=42 GITHUB_SHA=a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 bash "$root/.github/scripts/releasenaam.sh")"
+if [[ "$nieuw" =~ ^[0-9]{14}-v42-a1b2c3d4e5f6$ ]]; then
+  echo "ok   releasenaam bevat tijd, versie en sha"
+else
+  echo "FOUT releasenaam: $nieuw"
+  fouten=$((fouten + 1))
+fi
+releasenaam "$nieuw" ja
+releasenaam 20261213120000-a1b2c3d4e5f6 ja        # oude releases: manueel terugzetten blijft kunnen
+releasenaam 20261213120000-v-a1b2c3d4e5f6 nee
+releasenaam "20261213120000-v42-a1b2c3d4e5f6;x" nee
+releasenaam ../20261213120000-v42-a1b2c3d4e5f6 nee
+
 if [[ "$fouten" -ne 0 ]]; then
   echo "$fouten geval(len) wijken af."
   exit 1
