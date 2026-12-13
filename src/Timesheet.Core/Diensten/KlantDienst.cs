@@ -29,7 +29,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<IReadOnlyList<KlantItem>> LijstAsync(bool inclusiefGearchiveerd = false)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await NaarItemsAsync(db.Klanten
+        return await NaarItemsAsync((await EigenKlantenAsync(db))
             .Where(k => inclusiefGearchiveerd || !k.Gearchiveerd)
             .OrderBy(k => k.Naam));
     }
@@ -54,7 +54,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> ArchiverenAsync(int id, bool gearchiveerd)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var klant = await db.Klanten.FindAsync(id);
+        var klant = await EigenKlantAsync(db, id);
         if (klant is null)
             return Resultaat.Mislukt([KlantBestaatNiet]);
 
@@ -66,8 +66,38 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<KlantItem?> OphalenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return (await NaarItemsAsync(db.Klanten.Where(k => k.Id == id))).SingleOrDefault();
+        return (await NaarItemsAsync((await EigenKlantenAsync(db)).Where(k => k.Id == id))).SingleOrDefault();
     }
+
+    /// <summary>De klanten van de huidige gebruiker; een klant van iemand anders bestaat voor deze dienst niet.</summary>
+    private async Task<IQueryable<Klant>> EigenKlantenAsync(TimesheetDbContext db)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return db.Klanten.Where(k => k.GebruikerId == gebruikerId);
+    }
+
+    private async Task<Klant?> EigenKlantAsync(TimesheetDbContext db, int id) =>
+        await (await EigenKlantenAsync(db)).SingleOrDefaultAsync(k => k.Id == id);
+
+    /// <summary>De projecten van de klanten van de huidige gebruiker; een project hangt via zijn klant aan een gebruiker.</summary>
+    private async Task<IQueryable<Project>> EigenProjectenAsync(TimesheetDbContext db)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return db.Projecten.Where(p => p.Klant.GebruikerId == gebruikerId);
+    }
+
+    private async Task<Project?> EigenProjectAsync(TimesheetDbContext db, int projectId) =>
+        await (await EigenProjectenAsync(db)).SingleOrDefaultAsync(p => p.Id == projectId);
+
+    /// <summary>De weekregelingen van de klanten van de huidige gebruiker.</summary>
+    private async Task<IQueryable<Weekregeling>> EigenWeekregelingenAsync(TimesheetDbContext db)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return db.Weekregelingen.Where(w => w.Klant.GebruikerId == gebruikerId);
+    }
+
+    private async Task<Weekregeling?> EigenWeekregelingAsync(TimesheetDbContext db, int id) =>
+        await (await EigenWeekregelingenAsync(db)).SingleOrDefaultAsync(w => w.Id == id);
 
     public async Task<Resultaat<int>> AanmakenAsync(KlantInvoer invoer)
     {
@@ -87,7 +117,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> AanpassenAsync(int id, KlantInvoer invoer)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var klant = await db.Klanten.FindAsync(id);
+        var klant = await EigenKlantAsync(db, id);
         if (klant is null)
             return Resultaat.Mislukt([KlantBestaatNiet]);
 
@@ -108,7 +138,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> VerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var klant = await db.Klanten.FindAsync(id);
+        var klant = await EigenKlantAsync(db, id);
         if (klant is null)
             return Resultaat.Mislukt([KlantBestaatNiet]);
 
@@ -134,7 +164,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> ProjectVerwijderenAsync(int projectId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var project = await db.Projecten.FindAsync(projectId);
+        var project = await EigenProjectAsync(db, projectId);
         if (project is null)
             return Resultaat.Mislukt([ProjectBestaatNiet]);
 
@@ -152,7 +182,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<IReadOnlyList<ProjectItem>> ProjectenAsync(int klantId, bool inclusiefGearchiveerd = false)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        return await db.Projecten
+        return await (await EigenProjectenAsync(db))
             .Where(p => p.KlantId == klantId && (inclusiefGearchiveerd || !p.Gearchiveerd))
             .OrderBy(p => p.Naam)
             .Select(p => new ProjectItem(p.Id, p.KlantId, p.Naam, p.Gearchiveerd))
@@ -162,7 +192,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat<int>> ProjectToevoegenAsync(int klantId, string naam)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        if (!await db.Klanten.AnyAsync(k => k.Id == klantId))
+        if (await EigenKlantAsync(db, klantId) is null)
             return Resultaat<int>.Mislukt([KlantBestaatNiet]);
 
         naam = (naam ?? "").Trim();
@@ -180,7 +210,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> ProjectHernoemenAsync(int projectId, string naam)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var project = await db.Projecten.FindAsync(projectId);
+        var project = await EigenProjectAsync(db, projectId);
         if (project is null)
             return Resultaat.Mislukt([ProjectBestaatNiet]);
 
@@ -198,7 +228,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> ProjectArchiverenAsync(int projectId, bool gearchiveerd)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var project = await db.Projecten.FindAsync(projectId);
+        var project = await EigenProjectAsync(db, projectId);
         if (project is null)
             return Resultaat.Mislukt([ProjectBestaatNiet]);
 
@@ -222,7 +252,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<IReadOnlyList<WeekregelingItem>> WeekregelingenAsync(int klantId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regelingen = await db.Weekregelingen
+        var regelingen = await (await EigenWeekregelingenAsync(db))
             .Where(w => w.KlantId == klantId)
             .OrderBy(w => w.GeldigVanaf)
             .ToListAsync();
@@ -238,7 +268,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         int klantId, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen = Werkdagen.MaandagTotVrijdag)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        if (!await db.Klanten.AnyAsync(k => k.Id == klantId))
+        if (await EigenKlantAsync(db, klantId) is null)
             return Resultaat<int>.Mislukt([KlantBestaatNiet]);
 
         var fouten = await ValideerWeekregelingAsync(db, klantId, geldigVanaf, weekuren, werkdagen, bestaandeId: null);
@@ -259,7 +289,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         int id, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regeling = await db.Weekregelingen.FindAsync(id);
+        var regeling = await EigenWeekregelingAsync(db, id);
         if (regeling is null)
             return Resultaat.Mislukt([WeekregelingBestaatNiet]);
 
@@ -278,7 +308,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> WeekregelingVerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regeling = await db.Weekregelingen.FindAsync(id);
+        var regeling = await EigenWeekregelingAsync(db, id);
         if (regeling is null)
             return Resultaat.Mislukt([WeekregelingBestaatNiet]);
 
@@ -322,7 +352,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         (invoer.Code ?? "").Trim().ToUpperInvariant(),
         (invoer.Kleur ?? "").Trim());
 
-    private static async Task<List<string>> ValideerAsync(TimesheetDbContext db, KlantInvoer invoer, int? bestaandeId)
+    private async Task<List<string>> ValideerAsync(TimesheetDbContext db, KlantInvoer invoer, int? bestaandeId)
     {
         var fouten = new List<string>();
 
@@ -342,9 +372,10 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         if (fouten.Count > 0)
             return fouten;
 
-        if (await db.Klanten.AnyAsync(k => k.Naam == invoer.Naam && k.Id != bestaandeId))
+        var eigenKlanten = await EigenKlantenAsync(db);
+        if (await eigenKlanten.AnyAsync(k => k.Naam == invoer.Naam && k.Id != bestaandeId))
             fouten.Add($"Er bestaat al een klant met naam '{invoer.Naam}'.");
-        if (await db.Klanten.AnyAsync(k => k.Code == invoer.Code && k.Id != bestaandeId))
+        if (await eigenKlanten.AnyAsync(k => k.Code == invoer.Code && k.Id != bestaandeId))
             fouten.Add($"Er bestaat al een klant met klantcode '{invoer.Code}'.");
 
         return fouten;

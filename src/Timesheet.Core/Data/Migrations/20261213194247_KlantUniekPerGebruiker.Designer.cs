@@ -11,8 +11,8 @@ using Timesheet.Core.Data;
 namespace Timesheet.Core.Data.Migrations;
 
 [DbContext(typeof(TimesheetDbContext))]
-[Migration("20261213194718_FeestdagenEnInstellingenPerGebruiker")]
-partial class _20261213194718_FeestdagenEnInstellingenPerGebruiker
+[Migration("20261213194247_KlantUniekPerGebruiker")]
+partial class _20261213194247_KlantUniekPerGebruiker
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -76,28 +76,25 @@ partial class _20261213194718_FeestdagenEnInstellingenPerGebruiker
 
                 b.HasKey("Id");
 
-                b.HasIndex("GebruikerId", "Datum")
+                b.HasIndex("Datum")
                     .IsUnique();
+
+                b.HasIndex("GebruikerId");
 
                 b.ToTable("Feestdagen");
             });
 
         modelBuilder.Entity("Timesheet.Core.Domein.FeestdagJaar", b =>
             {
-                b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
+                b.Property<int>("Jaar")
                     .HasColumnType("INTEGER");
 
                 b.Property<int?>("GebruikerId")
                     .HasColumnType("INTEGER");
 
-                b.Property<int>("Jaar")
-                    .HasColumnType("INTEGER");
+                b.HasKey("Jaar");
 
-                b.HasKey("Id");
-
-                b.HasIndex("GebruikerId", "Jaar")
-                    .IsUnique();
+                b.HasIndex("GebruikerId");
 
                 b.ToTable("FeestdagJaren");
             });
@@ -127,7 +124,6 @@ partial class _20261213194718_FeestdagenEnInstellingenPerGebruiker
         modelBuilder.Entity("Timesheet.Core.Domein.Instellingen", b =>
             {
                 b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
 
                 b.Property<TimeOnly>("DaghelftGrens")
@@ -138,8 +134,7 @@ partial class _20261213194718_FeestdagenEnInstellingenPerGebruiker
 
                 b.HasKey("Id");
 
-                b.HasIndex("GebruikerId")
-                    .IsUnique();
+                b.HasIndex("GebruikerId");
 
                 b.ToTable("Instellingen");
             });
@@ -175,12 +170,10 @@ partial class _20261213194718_FeestdagenEnInstellingenPerGebruiker
 
                 b.HasKey("Id");
 
-                b.HasIndex("Code")
+                b.HasIndex("GebruikerId", "Code")
                     .IsUnique();
 
-                b.HasIndex("GebruikerId");
-
-                b.HasIndex("Naam")
+                b.HasIndex("GebruikerId", "Naam")
                     .IsUnique();
 
                 b.ToTable("Klanten");
