@@ -58,6 +58,18 @@ public sealed class AanmeldenE2ETests(AppFixture app) : IClassFixture<AppFixture
         var antwoord = await pagina.APIRequest.GetAsync("/health");
 
         Assert.Equal(200, antwoord.Status);
-        Assert.Equal("Healthy", await antwoord.TextAsync());
+        using var json = System.Text.Json.JsonDocument.Parse(await antwoord.TextAsync());
+        Assert.Equal("Healthy", json.RootElement.GetProperty("status").GetString());
+        Assert.Equal("dev", json.RootElement.GetProperty("versie").GetString());
+    }
+
+    [Fact]
+    public async Task Zonder_ingestelde_versie_toont_de_menubalk_dev()
+    {
+        var pagina = await app.NieuwePaginaAsync(aangemeld: false);
+
+        await pagina.GotoAsync("/aanmelden");
+
+        await Expect(pagina.Locator("nav.menubalk .versie")).ToHaveTextAsync("dev");
     }
 }

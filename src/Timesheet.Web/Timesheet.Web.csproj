@@ -20,4 +20,11 @@
     <UserSecretsId>e1cd3000-09f0-45c8-abb2-64db5ac10ea4</UserSecretsId>
   </PropertyGroup>
 
+  <!-- Versie: de workflow Publiceren geeft -p:InformationalVersion="v<run> (<sha>)" mee; zonder die waarde is ze "dev".
+       Geen "+<commit-sha>" achteraan: de korte sha zit al in de versie. -->
+  <PropertyGroup>
+    <InformationalVersion Condition="'$(InformationalVersion)' == ''">dev</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
 </Project>
