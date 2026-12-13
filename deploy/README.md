@@ -5,7 +5,7 @@ De app draait self-contained (`linux-x64`, zonder .NET op de server) als systemd
 
 | Wat | Waar op de server |
 |---|---|
-| Releases (laatste 5) | `/opt/timesheet/releases/<jjjjmmdduummss-commit>` |
+| Releases (laatste 5) | `/opt/timesheet/releases/<jjjjmmdduummss>-v<run-nummer>-<commit>` |
 | Live release | `/opt/timesheet/current` (symlink) |
 | Databank en login-sleutels | `/var/lib/timesheet` (alleen voor de service) |
 | Google-gegevens, toegelaten e-mailadressen | `/etc/timesheet/timesheet.env` (alleen root) |
@@ -106,7 +106,17 @@ In de repo: **Settings → Environments → New environment** `productie`.
 2. publiceert self-contained voor `linux-x64`;
 3. uploadt naar `/opt/timesheet/releases/<release>` en roept `timesheet-activeer` aan, dat de symlink omzet,
    de service herstart en `/health` controleert; faalt dat, dan gaat de vorige release terug live;
-4. controleert `https://<domein>/health`.
+4. vraagt `https://<domein>/health` op tot het de nieuwe versie `v<run-nummer> (<korte sha>)` meldt; na 6 pogingen
+   (3 s ertussen) faalt de workflow met de verwachte en de gevonden versie;
+5. zet daarna de git-tag `v<run-nummer>` op de gepubliceerde commit. Faalt een stap ervoor, dan komt er geen tag.
+   Dezelfde commit opnieuw publiceren geeft een nieuw run-nummer en dus een extra tag.
+
+Alleen de job die publiceert, heeft schrijfrechten op de repo (`contents: write`), voor die tag.
+
+Een gewijzigd `deploy/timesheet-activeer.sh` (of een ander bestand uit `deploy/`) komt niet mee met een publicatie:
+kopieer de map opnieuw naar de server en draai `server-setup.sh` opnieuw (stap 4 hierboven; `DEPLOY_DOMEIN` mag
+wegblijven, `DEPLOY_SLEUTEL` niet). Doe dat vóór de eerste publicatie met de versie in de naam van de release-map:
+een oudere `timesheet-activeer` weigert die naam.
 
 ## Terugrollen
 
