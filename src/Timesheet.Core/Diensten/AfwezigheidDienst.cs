@@ -172,7 +172,7 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
     {
         var fouten = new List<string>();
         var gebruikerId = await huidigeGebruiker.IdAsync();
-        var bestaande = await DagInhoud.AfwezighedenAsync(db, dagen, behalveId, gebruikerId);
+        var bestaande = await DagInhoud.AfwezighedenAsync(db, dagen, gebruikerId, behalveId);
         var botsend = bestaande
             .Select(a => (Datum: a.Key, Afwezigheden: a.Value.Where(b => AfwezigheidRegels.Botsen(deel, b.Deel)).ToList()))
             .Where(a => a.Afwezigheden.Count > 0)
@@ -182,11 +182,10 @@ public class AfwezigheidDienst(IDbContextFactory<TimesheetDbContext> contextFact
             fouten.Add("Op deze dag(en) staat al een afwezigheid: " + string.Join("; ", botsend.Select(a =>
                 $"{Tijdsweergave.DagEnDatum(a.Datum)} ({string.Join("; ", a.Afwezigheden.Select(Afwezigheidsweergave.Naam))})")) + ".");
 
-        var grens = await InstellingenDienst.DaghelftGrensAsync(db, await huidigeGebruiker.IdAsync());
-        var registraties = await DagInhoud.RegistratiesAsync(db, dagen, registratieFilter: (datum, start, stop) =>
+        var grens = await InstellingenDienst.DaghelftGrensAsync(db, gebruikerId);
+        var registraties = await DagInhoud.RegistratiesAsync(db, dagen, gebruikerId, registratieFilter: (datum, start, stop) =>
             !AfwezigheidRegels.RegistratieToegestaan(
-                AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens),
-            gebruikerId: gebruikerId);
+                AfwezigheidRegels.AfwezigeDelen(deel, bestaande.GetValueOrDefault(datum)?.Select(a => a.Deel) ?? []), start, stop, grens));
         if (registraties.Count > 0)
             fouten.Add("Op deze dag(en) staan registraties die dan niet meer mogen; verwijder of verplaats die eerst: " + string.Join("; ",
                 registraties.OrderBy(r => r.Key).Select(r => $"{Tijdsweergave.DagEnDatum(r.Key)}: {string.Join(", ", r.Value)}")) + ".");

@@ -84,6 +84,16 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
     }
 
     [Fact]
+    public async Task Verlof_van_A_blokkeert_de_registratie_van_B_niet()
+    {
+        await GeslaagdAsync(_afwezighedenA.ToevoegenAsync(Invoer(AfwezigheidSoort.Verlof, Dinsdag)));
+
+        var resultaat = await new RegistratieDienst(_db, _b).ToevoegenAsync(await RegistratieAsync(new KlantDienst(_db, _klok, _b), Dinsdag));
+
+        Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
+    }
+
+    [Fact]
     public async Task Een_nieuwe_feestdag_van_B_waarschuwt_niet_voor_de_afwezigheden_en_registraties_van_A()
     {
         var registratieA = await RegistratieAsync(new KlantDienst(_db, _klok, _a), Dinsdag);
