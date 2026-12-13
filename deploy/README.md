@@ -12,6 +12,10 @@ De app draait self-contained (`linux-x64`, zonder .NET op de server) als systemd
 | Back-ups (dagelijks, 14 dagen) | `/var/backups/timesheet` |
 | Logs | `journalctl -u timesheet -f` en `journalctl -u caddy -f` |
 
+Vervang in de commando's hieronder `<domein>` door het domein van de app (bv. `timesheet.voorbeeld.be`) en
+`<server-ip>` door het publieke IP-adres van de server. Wie niet als root inlogt maar als beheerder met sudo, gebruikt
+`<beheerder>@<server-ip>` en zet `sudo` voor de commando's op de server.
+
 ## Eenmalig instellen
 
 ### 1. DNS
@@ -48,15 +52,16 @@ Vanuit de root van de repo:
 
 ```powershell
 scp -r deploy root@<server-ip>:/root/timesheet-deploy
-ssh root@<server-ip> "DEPLOY_SLEUTEL='$(Get-Content $HOME\.ssh\timesheet-deploy.pub)' bash /root/timesheet-deploy/server-setup.sh"
+ssh root@<server-ip> "DEPLOY_DOMEIN='<domein>' DEPLOY_SLEUTEL='$(Get-Content $HOME\.ssh\timesheet-deploy.pub)' bash /root/timesheet-deploy/server-setup.sh"
 ```
 
-`server-setup.sh` is herhaalbaar en:
+`server-setup.sh` weigert te starten zonder `DEPLOY_DOMEIN` of `DEPLOY_SLEUTEL`. Het is herhaalbaar en:
 
 - installeert Caddy (officiële apt-bron), ICU (voor nl-BE), sqlite3, ufw en unattended-upgrades;
 - maakt de servicegebruiker `timesheet` en de gebruiker `deploy` (alleen sleutel, `restrict`), die via sudo enkel
   `/usr/local/bin/timesheet-activeer` mag uitvoeren;
-- installeert de service, de Caddy-configuratie en de dagelijkse back-up;
+- installeert de service en de dagelijkse back-up;
+- schrijft `/etc/caddy/Caddyfile` uit het sjabloon `deploy/Caddyfile`, met `DEPLOY_DOMEIN` ingevuld;
 - zet de firewall op SSH, 80 en 443;
 - zet wachtwoordlogin via SSH uit, **alleen** als root al een SSH-sleutel heeft (anders sluit je jezelf buiten);
 - toont op het einde de regel voor het GitHub-secret `DEPLOY_KNOWN_HOSTS`.
@@ -80,6 +85,8 @@ In de repo: **Settings → Environments → New environment** `productie`.
 - **Environment variables**:
   - `DEPLOY_HOST`: `<server-ip>`
   - `DEPLOY_USER`: `deploy`
+  - `DEPLOY_DOMAIN`: `<domein>` (zonder `https://`; de workflow gebruikt het voor de link naar de omgeving en de
+    controle van `/health`)
 
 ## Publiceren
 

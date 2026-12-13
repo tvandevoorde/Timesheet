@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Eenmalige (en herhaalbare) inrichting van de Ubuntu-server voor Timesheet. Uitvoeren als root, vanuit de map deploy:
-#   DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh
+#   DEPLOY_DOMEIN='timesheet.voorbeeld.be' DEPLOY_SLEUTEL='ssh-ed25519 AAAA… github-deploy' bash server-setup.sh
 # Zie deploy/README.md voor de volledige stappen.
 set -euo pipefail
 
 MAP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_SLEUTEL="${DEPLOY_SLEUTEL:-}"
+DEPLOY_DOMEIN="${DEPLOY_DOMEIN:-}"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Voer dit script uit als root." >&2
@@ -13,6 +14,10 @@ if [[ $EUID -ne 0 ]]; then
 fi
 if [[ ! "$DEPLOY_SLEUTEL" =~ ^ssh-(ed25519|rsa)\  ]]; then
     echo "Geef de publieke deploy-sleutel mee: DEPLOY_SLEUTEL='ssh-ed25519 AAAA…' bash server-setup.sh" >&2
+    exit 1
+fi
+if [[ ! "$DEPLOY_DOMEIN" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]]; then
+    echo "Geef het domein mee (kleine letters, zonder https://): DEPLOY_DOMEIN='timesheet.voorbeeld.be' bash server-setup.sh" >&2
     exit 1
 fi
 
@@ -36,7 +41,9 @@ if [[ ! -f /usr/share/keyrings/caddy-stable-archive-keyring.gpg ]]; then
     apt-get update
 fi
 apt-get install -y caddy
-install -m 0644 "$MAP/Caddyfile" /etc/caddy/Caddyfile
+# De Caddyfile in de repo is een sjabloon; het domein is hierboven gecontroleerd, dus veilig voor sed.
+sed "s/<domein>/$DEPLOY_DOMEIN/g" "$MAP/Caddyfile" > /etc/caddy/Caddyfile
+chmod 0644 /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl enable caddy
 systemctl reload-or-restart caddy

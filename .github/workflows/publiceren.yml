@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: productie
-      url: https://<domein>
+      url: https://${{ vars.DEPLOY_DOMAIN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,7 +94,9 @@ jobs:
           ssh -o StrictHostKeyChecking=yes "$DOEL" "sudo /usr/local/bin/timesheet-activeer $release"
 
       - name: Controle via HTTPS
-        run: curl -fsS --retry 5 --retry-delay 3 https://<domein>/health
+        env:
+          DOMEIN: ${{ vars.DEPLOY_DOMAIN }}
+        run: curl -fsS --retry 5 --retry-delay 3 "https://$DOMEIN/health"
 
       - name: SSH-sleutel wissen
         if: always()
