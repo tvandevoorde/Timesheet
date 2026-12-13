@@ -75,7 +75,7 @@ public sealed class AangemeldeGebruikerTests : IDisposable
         private void Wissel(ClaimsPrincipal gebruiker)
         {
             _gebruiker = gebruiker;
-            NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
+            NotifyAuthenticationStateChanged(Task.FromResult(new AuthenticationState(gebruiker)));
         }
     }
 }

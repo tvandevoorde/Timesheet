@@ -1,5 +1,6 @@
 using Timesheet.Core.Diensten;
 using Timesheet.Core.Domein;
+using static Timesheet.Tests.Isolatie;
 
 namespace Timesheet.Tests;
 
@@ -123,16 +124,6 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
         var waarschuwing = Assert.Single(resultaat.Waarschuwingen);
         Assert.Contains(": BE 13:00–14:00 Van B. ", waarschuwing);
         Assert.DoesNotContain("Van A", waarschuwing);
-    }
-
-    /// <summary>B krijgt bij A's id dezelfde fout als bij een onbestaand id.</summary>
-    private static async Task AlsOnbestaandAsync(Func<int, Task<Resultaat>> actie, int idVanA)
-    {
-        var onbestaand = await actie(999);
-        var vanA = await actie(idVanA);
-
-        Assert.False(vanA.Geslaagd);
-        Assert.Equal(onbestaand.Fouten, vanA.Fouten);
     }
 
     [Fact]

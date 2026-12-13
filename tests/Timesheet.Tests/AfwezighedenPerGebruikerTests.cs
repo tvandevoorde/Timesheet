@@ -1,5 +1,6 @@
 using Timesheet.Core.Diensten;
 using Timesheet.Core.Domein;
+using static Timesheet.Tests.Isolatie;
 
 namespace Timesheet.Tests;
 
@@ -121,13 +122,8 @@ public sealed class AfwezighedenPerGebruikerTests : IDisposable
         var vanA = Assert.Single(await _afwezighedenA.VanJaarAsync(2026)).Id;
         var aanpassing = new AfwezigheidAanpassing(AfwezigheidSoort.Ziekte, Woensdag, AfwezigheidDeel.Voormiddag);
 
-        foreach (var actie in new Func<int, Task<Resultaat>>[] { id => _afwezighedenB.AanpassenAsync(id, aanpassing), _afwezighedenB.VerwijderenAsync })
-        {
-            var onbestaand = await actie(999);
-            var resultaat = await actie(vanA);
-            Assert.False(resultaat.Geslaagd);
-            Assert.Equal(onbestaand.Fouten, resultaat.Fouten);
-        }
+        await AlsOnbestaandAsync(id => _afwezighedenB.AanpassenAsync(id, aanpassing), vanA);
+        await AlsOnbestaandAsync(_afwezighedenB.VerwijderenAsync, vanA);
 
         Assert.Equal([(Dinsdag, AfwezigheidSoort.Verlof, AfwezigheidDeel.HeleDag)],
             (await _afwezighedenA.VanJaarAsync(2026)).Select(a => (a.Datum, a.Soort, a.Deel)));

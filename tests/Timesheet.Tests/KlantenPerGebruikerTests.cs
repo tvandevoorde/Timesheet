@@ -1,5 +1,6 @@
 using Timesheet.Core.Diensten;
 using Timesheet.Core.Domein;
+using static Timesheet.Tests.Isolatie;
 
 namespace Timesheet.Tests;
 
@@ -59,16 +60,6 @@ public sealed class KlantenPerGebruikerTests : IDisposable
 
         Assert.True(resultaat.Geslaagd, string.Join("; ", resultaat.Fouten));
         Assert.Equal("AC", (await _klantenB.OphalenAsync(beta))!.Code);
-    }
-
-    /// <summary>B krijgt bij A's id dezelfde fout als bij een onbestaand id, en A's gegevens blijven ongewijzigd.</summary>
-    private static async Task AlsOnbestaandAsync(Func<int, Task<Resultaat>> actie, int idVanA)
-    {
-        var onbestaand = await actie(999);
-        var vanA = await actie(idVanA);
-
-        Assert.False(vanA.Geslaagd);
-        Assert.Equal(onbestaand.Fouten, vanA.Fouten);
     }
 
     [Fact]
