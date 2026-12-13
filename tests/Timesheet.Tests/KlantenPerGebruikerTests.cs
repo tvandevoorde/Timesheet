@@ -1,4 +1,5 @@
 using Timesheet.Core.Diensten;
+using Timesheet.Core.Domein;
 
 namespace Timesheet.Tests;
 
@@ -91,5 +92,42 @@ public sealed class KlantenPerGebruikerTests : IDisposable
 
         Assert.Equal([new ProjectItem(website, acme, "Website", Gearchiveerd: false)],
             await _klantenA.ProjectenAsync(acme, inclusiefGearchiveerd: true));
+    }
+
+    [Fact]
+    public async Task B_ziet_en_beheert_de_weekregelingen_van_A_niet()
+    {
+        var acme = await KlantAsync(_klantenA);
+        var vanaf = new DateOnly(2026, 1, 1);
+        var regeling = (await _klantenA.WeekregelingToevoegenAsync(acme, vanaf, 38m)).Waarde;
+
+        Assert.Empty(await _klantenB.WeekregelingenAsync(acme));
+        await AlsOnbestaandAsync(async id => await _klantenB.WeekregelingToevoegenAsync(id, new DateOnly(2026, 3, 1), 20m), acme);
+        await AlsOnbestaandAsync(id => _klantenB.WeekregelingAanpassenAsync(id, vanaf, 1m, Werkdagen.MaandagTotVrijdag), regeling);
+        await AlsOnbestaandAsync(_klantenB.WeekregelingVerwijderenAsync, regeling);
+
+        var vanA = Assert.Single(await _klantenA.WeekregelingenAsync(acme));
+        Assert.Equal((regeling, vanaf, 38 * 60), (vanA.Id, vanA.GeldigVanaf, vanA.WeekMinuten));
+    }
+
+    [Fact]
+    public async Task Archiveren_en_verwijderregels_werken_ongewijzigd_naast_een_andere_gebruiker()
+    {
+        await KlantAsync(_klantenB, "Acme", "AC");
+        var acme = await KlantAsync(_klantenA, "Acme", "AC");
+        var website = (await _klantenA.ProjectToevoegenAsync(acme, "Website")).Waarde;
+
+        var verwijderen = await _klantenA.VerwijderenAsync(acme);
+        Assert.False(verwijderen.Geslaagd);
+        Assert.Contains(verwijderen.Fouten, f => f.Contains("Archiveer", StringComparison.Ordinal));
+
+        Assert.True((await _klantenA.ArchiverenAsync(acme, gearchiveerd: true)).Geslaagd);
+        Assert.Empty(await _klantenA.LijstAsync());
+        Assert.True(Assert.Single(await _klantenA.LijstAsync(inclusiefGearchiveerd: true)).Gearchiveerd);
+
+        Assert.True((await _klantenA.ProjectVerwijderenAsync(website)).Geslaagd);
+        Assert.True((await _klantenA.VerwijderenAsync(acme)).Geslaagd);
+        Assert.Empty(await _klantenA.LijstAsync(inclusiefGearchiveerd: true));
+        Assert.False(Assert.Single(await _klantenB.LijstAsync()).Gearchiveerd);
     }
 }

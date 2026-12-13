@@ -89,6 +89,16 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     private async Task<Project?> EigenProjectAsync(TimesheetDbContext db, int projectId) =>
         await (await EigenProjectenAsync(db)).SingleOrDefaultAsync(p => p.Id == projectId);
 
+    /// <summary>De weekregelingen van de klanten van de huidige gebruiker.</summary>
+    private async Task<IQueryable<Weekregeling>> EigenWeekregelingenAsync(TimesheetDbContext db)
+    {
+        var gebruikerId = await huidigeGebruiker.IdAsync();
+        return db.Weekregelingen.Where(w => w.Klant.GebruikerId == gebruikerId);
+    }
+
+    private async Task<Weekregeling?> EigenWeekregelingAsync(TimesheetDbContext db, int id) =>
+        await (await EigenWeekregelingenAsync(db)).SingleOrDefaultAsync(w => w.Id == id);
+
     public async Task<Resultaat<int>> AanmakenAsync(KlantInvoer invoer)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
@@ -242,7 +252,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<IReadOnlyList<WeekregelingItem>> WeekregelingenAsync(int klantId)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regelingen = await db.Weekregelingen
+        var regelingen = await (await EigenWeekregelingenAsync(db))
             .Where(w => w.KlantId == klantId)
             .OrderBy(w => w.GeldigVanaf)
             .ToListAsync();
@@ -279,7 +289,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
         int id, DateOnly geldigVanaf, decimal weekuren, Werkdagen werkdagen)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regeling = await db.Weekregelingen.FindAsync(id);
+        var regeling = await EigenWeekregelingAsync(db, id);
         if (regeling is null)
             return Resultaat.Mislukt([WeekregelingBestaatNiet]);
 
@@ -298,7 +308,7 @@ public class KlantDienst(IDbContextFactory<TimesheetDbContext> contextFactory, T
     public async Task<Resultaat> WeekregelingVerwijderenAsync(int id)
     {
         await using var db = await contextFactory.CreateDbContextAsync();
-        var regeling = await db.Weekregelingen.FindAsync(id);
+        var regeling = await EigenWeekregelingAsync(db, id);
         if (regeling is null)
             return Resultaat.Mislukt([WeekregelingBestaatNiet]);
 
