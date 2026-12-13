@@ -17,7 +17,12 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # Eerst gitleaks: bij een vondst wordt niet getest en niet gepubliceerd.
+  gitleaks:
+    uses: ./.github/workflows/gitleaks.yml
+
   testen:
+    needs: gitleaks
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

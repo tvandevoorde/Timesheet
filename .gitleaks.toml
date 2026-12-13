@@ -1,0 +1,48 @@
+# Gitleaks-configuratie voor Timesheet: de standaardregels plus twee eigen
+# regels die persoonlijke en infrastructuurgegevens tegenhouden.
+# Installatie en de pre-commit hook: zie docs/gitleaks.md.
+title = "Timesheet"
+
+[extend]
+useDefault = true
+
+# IPv4-adressen. De omringende tekens mogen geen cijfer of punt zijn, zodat
+# langere versiereeksen (1.2.3.4.5) niet als adres tellen. Een punt aan het
+# einde van een zin mag wel.
+[[rules]]
+id = "ipv4-adres"
+description = "IPv4-adres (behalve loopback, 0.0.0.0 en documentatiebereiken)"
+regex = '''(?:^|[^0-9.])((?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]))(?:$|[^0-9.]|\.(?:$|[^0-9]))'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Loopback 127.0.0.0/8, 0.0.0.0 en de documentatiebereiken uit RFC 5737"
+regexTarget = "secret"
+regexes = [
+  '''^127\.''',
+  '''^0\.0\.0\.0$''',
+  '''^192\.0\.2\.''',
+  '''^198\.51\.100\.''',
+  '''^203\.0\.113\.''',
+]
+
+# E-mailadressen, behalve de testdomeinen en het GitHub-noreply-domein.
+[[rules]]
+id = "e-mailadres"
+description = "E-mailadres buiten voorbeeld.be, timesheet.test en users.noreply.github.com"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
+
+[[rules.allowlists]]
+description = "Toegestane domeinen (exact, geen subdomeinen of verlengingen)"
+regexTarget = "secret"
+regexes = [
+  '''(?i)@(?:voorbeeld\.be|timesheet\.test|users\.noreply\.github\.com)$''',
+]
+
+# Vals-positief: de test bewijst juist dat een verlengd domein geweigerd wordt.
+[[rules.allowlists]]
+description = "Aanvalsvoorbeeld in de toegangstests"
+condition = "AND"
+paths = ['''^tests[\\/]Timesheet\.Tests[\\/]ToegangTests\.cs$''']
+regexTarget = "secret"
+regexes = ['''^eigenaar@voorbeeld\.be\.aanvaller\.com$''']

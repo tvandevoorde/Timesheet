@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Weigert een commit als de gestagede wijzigingen een secret, een IPv4-adres
+# of een niet-toegelaten e-mailadres bevatten. Regels: .gitleaks.toml.
+# Activeren: git config core.hooksPath .githooks (zie docs/gitleaks.md).
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is niet geïnstalleerd; installeer het eerst (zie docs/gitleaks.md)." >&2
+  exit 1
+fi
+
+root="$(git rev-parse --show-toplevel)"
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose \
+    --config "$root/.gitleaks.toml" "$root"; then
+  echo "pre-commit: gitleaks vond gevoelige gegevens in de gestagede wijzigingen; commit geweigerd." >&2
+  exit 1
+fi

@@ -1,0 +1,42 @@
+name: Gitleaks
+
+# Bij elke push en pull request, en als eerste job van Publiceren (workflow_call).
+# Regels: .gitleaks.toml. Uitleg: docs/gitleaks.md.
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Vaste versie; de checksum komt uit gitleaks_<versie>_checksums.txt van de officiële release.
+      GITLEAKS_VERSIE: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks installeren (checksum gecontroleerd)
+        run: |
+          archief="gitleaks_${GITLEAKS_VERSIE}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archief" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSIE}/${archief}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archief" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archief" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      - name: Geschiedenis scannen
+        run: >
+          "$RUNNER_TEMP/gitleaks" git .
+          --config .gitleaks.toml
+          --log-opts="--all"
+          --redact
+          --verbose
+          --no-banner

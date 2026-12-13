@@ -124,3 +124,7 @@ dotnet user-secrets set "Authenticatie:Google:ClientSecret" "<client secret>" --
 dotnet user-secrets set "Authenticatie:ToegelatenEmails:0" "<jouw e-mailadres>" --project src/Timesheet.Web
 dotnet run --project src/Timesheet.Web --launch-profile https
 ```
+
+## Gitleaks lokaal
+
+Installeer gitleaks en activeer de pre-commit hook vóór je eerste commit: zie [docs/gitleaks.md](../docs/gitleaks.md).
