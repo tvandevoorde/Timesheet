@@ -83,13 +83,17 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      # Versie v<run-nummer> (<korte sha>): staat onderaan de menubalk en in /health.
       - name: Self-contained publiceren (linux-x64)
-        run: >
-          dotnet publish src/Timesheet.Web
-          --configuration Release
-          --runtime linux-x64
-          --self-contained true
-          --output publish
+        run: |
+          versie="v${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})"
+          echo "Versie: $versie"
+          dotnet publish src/Timesheet.Web \
+            --configuration Release \
+            --runtime linux-x64 \
+            --self-contained true \
+            --output publish \
+            "-p:InformationalVersion=$versie"
 
       - name: SSH klaarzetten
         env:
