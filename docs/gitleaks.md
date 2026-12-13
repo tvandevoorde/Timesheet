@@ -11,7 +11,7 @@ De regels staan in `.gitleaks.toml`: de standaardregels van gitleaks, plus
 - IPv4-adressen, behalve `127.0.0.0/8`, `0.0.0.0` en de documentatiebereiken `192.0.2.0/24`, `198.51.100.0/24` en `203.0.113.0/24`;
 - e-mailadressen, behalve op `voorbeeld.be`, `timesheet.test` en `users.noreply.github.com`.
 
-Gebruik in voorbeelden en tests dus die adressen en bereiken. Een vals-positief los je op met een gerichte allowlist (pad én waarde) in `.gitleaks.toml`, niet door een regel af te zwakken.
+De build-uitvoer (`bin/` en `obj/` van de projecten) wordt niet gescand. Gebruik in voorbeelden en tests dus die adressen en bereiken. Een vals-positief los je op met een gerichte allowlist (pad én waarde) in `.gitleaks.toml`, niet door een regel af te zwakken.
 
 ## Installatie op Windows (eenmalig per kloon)
 

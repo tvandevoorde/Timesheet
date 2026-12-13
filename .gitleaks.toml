@@ -6,6 +6,13 @@ title = "Timesheet"
 [extend]
 useDefault = true
 
+# Build-uitvoer van dotnet (bin/ en obj/ staan in .gitignore). Zonder deze
+# uitzondering is `gitleaks dir .` na een build onbruikbaar door de
+# e-mailadressen en IP-adressen in de NuGet-pakketten en Playwright.
+[[allowlists]]
+description = "Build-uitvoer van dotnet"
+paths = ['''(?:^|[\\/])(?:src|tests)[\\/][^\\/]+[\\/](?:bin|obj)[\\/]''']
+
 # IPv4-adressen. De omringende tekens mogen geen cijfer of punt zijn, zodat
 # langere versiereeksen (1.2.3.4.5) niet als adres tellen. Een punt aan het
 # einde van een zin mag wel.

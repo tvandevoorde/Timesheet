@@ -25,7 +25,7 @@ Spec: [../spec.md](../spec.md) (Preventie met gitleaks)
 2026-12-13, implementatie (agent):
 
 - Vetting: gitleaks v8.30.1 (laatste release). De Action `gitleaks/gitleaks-action` is niet gebruikt; CI haalt de officiële linux-x64-release rechtstreeks op en controleert een vaste SHA-256 uit `gitleaks_8.30.1_checksums.txt` (zelf nagerekend op de download). Scoop- en winget-manifest wijzen naar hetzelfde officiële Windows-zip met dezelfde checksum als de release.
-- `.gitleaks.toml`: standaardregels + `ipv4-adres` en `e-mailadres`. Eén gerichte allowlist (pad + waarde) voor het aanvalsvoorbeeld in `ToegangTests.cs`. De regels zijn getest met 21 gevallen via `gitleaks stdin` en een mutatiecontrole op de configuratie.
+- `.gitleaks.toml`: standaardregels + `ipv4-adres` en `e-mailadres`. Eén gerichte allowlist (pad + waarde) voor het aanvalsvoorbeeld in `ToegangTests.cs`, en een padallowlist voor de build-uitvoer `src|tests/<project>/bin|obj/` (staat in .gitignore; na een build gaf `gitleaks dir .` daar honderden vondsten uit NuGet-pakketten en Playwright). De regels zijn getest met 21 gevallen via `gitleaks stdin` en een mutatiecontrole op de configuratie.
 - CI: `.github/workflows/gitleaks.yml` (push, pull request, `workflow_call`), scant de volledige geschiedenis (`--all`). Publiceren roept die als eerste job aan; `testen` wacht erop.
 - Hook: `.githooks/pre-commit`, uitleg in `docs/gitleaks.md` (met verwijzing vanuit `deploy/README.md`).
 - Controle werkmap: 0 vondsten (ook `.scratch/` en de E2E-/unit-tests). Testcommit met een verzonnen adres op een niet-toegelaten domein: door de hook geweigerd.
