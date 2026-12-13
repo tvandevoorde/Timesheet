@@ -177,7 +177,7 @@ public class RegistratieDienst(IDbContextFactory<TimesheetDbContext> contextFact
         if (invoer is { KlantId: { } klantId, ProjectId: { } projectId })
         {
             var project = await db.Projecten
-                .Where(p => p.Id == projectId)
+                .Where(p => p.Id == projectId && p.Klant.GebruikerId == gebruikerId)
                 .Select(p => new { p.KlantId, p.Gearchiveerd, KlantGearchiveerd = p.Klant.Gearchiveerd })
                 .SingleOrDefaultAsync();
             if (project is null)

@@ -55,6 +55,18 @@ public sealed class RegistratiesPerGebruikerTests : IDisposable
     }
 
     [Fact]
+    public async Task B_kan_niet_registreren_op_een_project_van_A()
+    {
+        var acme = await KlantMetProjectAsync(_klantenA);
+
+        var resultaat = await _registratiesB.ToevoegenAsync(Invoer(acme, "10:00", "12:00"));
+
+        Assert.False(resultaat.Geslaagd);
+        Assert.Equal(["Dit project bestaat niet (meer)."], resultaat.Fouten);
+        Assert.Empty(await _registratiesA.VanDagAsync(Dinsdag));
+    }
+
+    [Fact]
     public async Task B_ziet_de_registraties_van_A_niet()
     {
         var acme = await KlantMetProjectAsync(_klantenA);
